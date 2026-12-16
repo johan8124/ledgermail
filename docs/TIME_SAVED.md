@@ -12,7 +12,7 @@
 |---|---|---|---|
 | Manual first-touch prep baseline | ESTIMATED | ~22 min | target; no human stopwatch timings supplied |
 | Fixture replay (not live model runtime) | MEASURED | median **0.000993 s** | 3 runs: 0.001364 s, 0.000993 s, 0.000834 s; `time.perf_counter()` around `run_pipeline({}, "fixture")`; zero model calls |
-| Live agent wall-clock runtime | NOT MEASURED | — | `/live-smoke` not run: no free key available |
+| Live agent wall-clock runtime | NOT MEASURED | — | `/live-smoke` attempted with a configured key; Groq returned HTTP 403 / Cloudflare 1010, so no live response was obtained |
 | Streamlit render + human reading | NOT MEASURED | — | UI timing not instrumented |
 | Human Claim Ledger review | ESTIMATED | ~90 s | not timed with a human reviewer |
 | Reduction vs baseline | ESTIMATED TARGET | >=80% target | **Not claimed as measured.** Formula cannot be evaluated until baseline and review are measured; live runtime also unknown |

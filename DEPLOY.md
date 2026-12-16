@@ -33,3 +33,12 @@ streamlit run app.py
 
 On any live-mode error the app shows a banner and falls back to fixtures, so a quota
 exhaustion cannot break the demo.
+
+## Install-time note
+
+A fresh-venv install was **NOT VERIFIED** here (`pip install -r requirements.txt`
+exceeded the wait window). Fixture mode needs only Streamlit and pandas; all live
+imports are lazy, so the offline demo works even when CrewAI cannot be installed.
+The live path uses CrewAI when available and a direct Groq chat-completions adapter
+otherwise. Install CrewAI only for live verification; judges without a key should
+use fixture mode.

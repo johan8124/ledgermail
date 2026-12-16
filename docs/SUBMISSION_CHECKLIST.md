@@ -2,7 +2,7 @@
 
 ## Blockers (resolve before submitting)
 
-- **Team eligibility:** Team must be 2–4 currently enrolled college students; confirm before submit. Do not invent members.
+- **Team eligibility:** Solo participation is accepted for this submission per user-confirmed Devpost rules. No teammates are claimed or invented.
 - **Live key tested:** NOT VERIFIED — no `GROQ_API_KEY` available. `/live-smoke` needs a free Groq key.
 - **Deployment tested:** NOT VERIFIED — no public Streamlit URL. See `DEPLOY.md`.
 - **Demo video:** NOT VERIFIED — `docs/DEMO_SCRIPT.md` exists; <=3:00 recording not uploaded.

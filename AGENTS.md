@@ -13,7 +13,7 @@
 
 - No secrets. No paid models. Fixture fallback must never crash.
 - Every timing claim must be labeled MEASURED or ESTIMATED.
-- Eligibility requires 2–4 college students; never invent team members.
+- Eligibility: confirm the current Devpost rules (solo accepted per user); never invent team members.
 - Never claim the live path works unless it was actually run with a free key.
 - Never claim >=80% time saved unless measured numbers support it.
 

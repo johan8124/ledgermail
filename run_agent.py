@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -12,9 +13,12 @@ from typing import Any
 from agents import model_badge, model_string
 from claim_ledger import make_audit_record
 from config import get_secret
+from models import word_count
 
 ROOT = Path(__file__).resolve().parent
 FIXTURES = ROOT / "data" / "fixtures.json"
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_MODEL = "llama-3.3-70b-versatile"
 
 
 def load_fixture_payload() -> dict[str, Any]:
@@ -57,13 +61,105 @@ def _fixture_ledger(
     }
 
 
+def _finalize_live_ledger(
+    ledger: dict[str, Any],
+    lead: dict[str, Any],
+    sources: list[dict[str, Any]],
+    calls: int,
+    tokens: int,
+    transport: str,
+) -> dict[str, Any]:
+    for claim in ledger["claims"]:
+        claim.setdefault("source_id", None)
+        claim.setdefault("source_span", None)
+        claim.setdefault("status", "amber")
+        claim.setdefault("reason", "unsourced")
+        claim.setdefault("resolution", None)
+        claim.setdefault("deleted", False)
+    for sentence in ledger["draft_sentences"]:
+        sentence.setdefault("deleted", False)
+    if word_count(ledger) > 140:
+        raise ValueError("live draft exceeds 140 words")
+
+    ledger["meta"].update(
+        {
+            "lead_id": lead.get("lead_id", "lead-001"),
+            "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "mode": "live",
+            "model_badge": f"Live: groq/{GROQ_MODEL}",
+            "model": f"groq/{GROQ_MODEL}",
+            "calls": calls,
+            "estimated_tokens": tokens,
+            "transport": transport,
+            "fallback_events": [],
+            "banner": None,
+        }
+    )
+    ledger["lead"] = copy.deepcopy(lead)
+    ledger["sources"] = copy.deepcopy(sources)
+    ledger["expected_gate_states"] = {}
+    return ledger
+
+
+def _direct_groq_ledger(
+    lead: dict[str, Any], sources: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Minimal free-tier live path used when CrewAI is not installed."""
+    from tasks import LEDGER_SCHEMA, normalize_writer_output
+
+    key = get_secret("GROQ_API_KEY")
+    if not key:
+        raise RuntimeError("GROQ_API_KEY missing for live mode")
+    system = (
+        "You are LedgerMail's Writer. Write a personalized first-touch email of at "
+        "most 140 words, no hype. Then emit a Claim Ledger JSON: one claim per "
+        "sentence, each with a verbatim source span. Mark contradicted or inferred "
+        "claims red, unsourced/stylistic claims amber, entailed claims green. "
+        f"Return ONLY JSON shaped like this:\n{LEDGER_SCHEMA}"
+    )
+    user = json.dumps({"lead": lead, "sources": sources}, ensure_ascii=False)
+    body = json.dumps(
+        {
+            "model": GROQ_MODEL,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+            "max_tokens": 2000,
+        }
+    ).encode("utf-8")
+    request = urllib.request.Request(
+        GROQ_URL,
+        data=body,
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise RuntimeError(f"Groq request failed: {type(exc).__name__}") from exc
+
+    ledger = normalize_writer_output(data["choices"][0]["message"]["content"])
+    usage = data.get("usage") or {}
+    tokens = int(usage.get("prompt_tokens", 0)) + int(usage.get("completion_tokens", 0))
+    if not tokens:
+        tokens = _estimate_tokens(lead, sources, system)
+    return _finalize_live_ledger(ledger, lead, sources, 1, tokens, "direct-groq")
+
+
 def _live_ledger(
     lead: dict[str, Any], sources: list[dict[str, Any]]
 ) -> dict[str, Any]:
-    from crewai import Crew, Process
+    try:
+        from crewai import Crew, Process
 
-    from agents import make_agents
-    from tasks import build_tasks, normalize_writer_output
+        from agents import make_agents
+        from tasks import build_tasks, normalize_writer_output
+    except ImportError:
+        return _direct_groq_ledger(lead, sources)
 
     agents = make_agents()
     tasks = build_tasks(agents, lead, sources)
@@ -75,34 +171,9 @@ def _live_ledger(
     )
     result = crew.kickoff()
     ledger = normalize_writer_output(result)
-
-    for claim in ledger["claims"]:
-        claim.setdefault("source_id", None)
-        claim.setdefault("source_span", None)
-        claim.setdefault("status", "amber")
-        claim.setdefault("reason", "unsourced")
-        claim.setdefault("resolution", None)
-        claim.setdefault("deleted", False)
-    for sentence in ledger["draft_sentences"]:
-        sentence.setdefault("deleted", False)
-
-    ledger["meta"].update(
-        {
-            "lead_id": lead.get("lead_id", "lead-001"),
-            "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "mode": "live",
-            "model_badge": model_badge(),
-            "model": model_string(),
-            "calls": len(tasks),
-            "estimated_tokens": _estimate_tokens(lead, sources, tasks),
-            "fallback_events": [],
-            "banner": None,
-        }
+    return _finalize_live_ledger(
+        ledger, lead, sources, len(tasks), _estimate_tokens(lead, sources, tasks), "crewai"
     )
-    ledger["lead"] = copy.deepcopy(lead)
-    ledger["sources"] = copy.deepcopy(sources)
-    ledger["expected_gate_states"] = {}
-    return ledger
 
 
 def _fallback_ledger(

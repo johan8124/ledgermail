@@ -139,8 +139,8 @@ this on screen.
 
 ## Eligibility note
 
-HETIC rules require teams of 2-4 college students. Team membership is declared by the
-submitting team; this repository does not assert or fabricate any team roster.
+Solo participation is accepted for this submission per user-confirmed Devpost rules.
+This repository does not assert or fabricate any team roster.
 
 ## Docs
 

@@ -12,6 +12,7 @@ import pandas as pd
 import streamlit as st
 
 from claim_ledger import apply_action, evaluate_send_gate
+from config import get_secret
 from models import VALID_ACTIONS, count_by_status, draft_text, word_count
 from run_agent import load_fixture_payload, run_pipeline
 
@@ -31,6 +32,7 @@ def _new_run(mode: str) -> None:
     st.session_state.ledger = ledger
     st.session_state.initial_ledger = copy.deepcopy(ledger)
     st.session_state.banner = ledger["meta"].get("banner")
+    st.session_state.requested_mode = mode
     st.session_state.sent = False
 
 
@@ -120,13 +122,24 @@ def _dispatch(ledger: dict[str, Any]) -> None:
 
 # ---------------------------------------------------------------- state / header
 if "ledger" not in st.session_state:
-    _new_run("auto")
+    # First load is always the curated demo, even with a key configured. Judges must
+    # see the blocked gate before opting into a live run.
+    _new_run("fixture")
 
 ledger: dict[str, Any] = st.session_state.ledger
 meta = ledger["meta"]
+forced_fixture = str(get_secret("DEMO_MODE", "")).strip().lower() in {"fixture", "replay"}
+
+if meta.get("mode") == "live":
+    active_badge = f"Live: {meta.get('model', 'unknown')}"
+elif st.session_state.get("requested_mode") == "auto":
+    active_badge = "Auto"
+else:
+    active_badge = "Curated demo"
 
 st.title("LedgerMail 🧾")
 st.caption("AI drafts the email. You audit the claims. Nothing unsourced leaves the building.")
+st.markdown(f"**Active mode:** {active_badge}")
 st.markdown(f"**Model badge:** {meta.get('model_badge', 'unknown')}")
 
 if st.session_state.get("banner"):
@@ -138,17 +151,25 @@ with st.sidebar:
     st.header("Run controls")
     mode_label = st.selectbox(
         "Pipeline mode",
-        ["auto (live if key)", "fixture replay", "live (requires key)"],
-        index=1 if meta.get("mode") == "fixture" else 0,
+        ["auto (live if key)", "Curated demo (2 seeded defects)", "live (requires key)"],
+        index=1 if active_badge == "Curated demo" else (0 if active_badge == "Auto" else 2),
+        disabled=forced_fixture,
     )
     if st.button("Re-run agent"):
-        _new_run(
-            {"auto (live if key)": "auto", "fixture replay": "fixture", "live (requires key)": "live"}[
-                mode_label
-            ]
-        )
+        chosen = "fixture" if forced_fixture else {
+            "auto (live if key)": "auto",
+            "Curated demo (2 seeded defects)": "fixture",
+            "live (requires key)": "live",
+        }[mode_label]
+        _new_run(chosen)
         st.rerun()
-    st.caption("Fixture replay is the default and needs no API key.")
+    st.caption(
+        "Curated demo uses a deterministic fixture with 2 red + 1 amber defects to show "
+        "the gate; Live runs the real Groq agent and the gate blocks any red claim in "
+        "both modes."
+    )
+    if forced_fixture:
+        st.caption("DEMO_MODE=fixture forces replay; auto/live selection is disabled.")
     st.metric("Agent calls", meta.get("calls", 0))
     st.metric("Est. tokens", meta.get("estimated_tokens", 0))
     st.caption(f"Mode: {meta.get('mode')}")

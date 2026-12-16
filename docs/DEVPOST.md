@@ -28,7 +28,10 @@ button stays locked until the human resolves every red claim.
    action is appended to an audit trail.
 5. Clicking Send simulates dispatch: `outbox.jsonl` and `evidence-pack.json` are written.
 
-Demo path defaults to deterministic fixture replay: no API key, no network, no latency risk.
+First load always opens the curated deterministic fixture scenario with 2 red + 1 amber
+seeded defects — no API key, no network, no latency risk. Live mode is opt-in via the
+sidebar. A real Groq run on the test lead produced 0 red / 1 amber; the fail-closed
+gate blocks red claims in both modes.
 
 ## Demo summary and human checkpoint
 

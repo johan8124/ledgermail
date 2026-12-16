@@ -3,7 +3,7 @@
 ## Recording checklist
 
 - Click **Re-run agent** before recording so the Claim Ledger starts clean.
-- Confirm badge reads "Fixture replay (no key)"; no `.env` or keys visible.
+- Confirm active-mode badge reads "Curated demo" and model badge reads "Fixture replay (no key)"; first load is always curated even with a key. The 2 red + 1 amber seeded defects live in this scenario; a live Groq run on the test lead produced 0 red / 1 amber, but the gate blocks red claims in both modes. No `.env` or keys visible.
 - Confirm Send is locked with "2 red claim(s) unresolved: c2, c4".
 - Clear `outbox.jsonl` and `evidence-pack.json` before the take.
 - App already running at `streamlit run app.py`.

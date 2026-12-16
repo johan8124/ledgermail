@@ -93,6 +93,10 @@ No key is needed. Fixture replay is the default and is deterministic.
 | `auto` | set `GROQ_API_KEY` or `GEMINI_API_KEY` | Runs the free-tier live path (CrewAI, or direct Groq adapter when absent); on any error falls back with a visible banner |
 | `live` | UI selector "live (requires key)" | Forces live; still falls back safely on error |
 
+The first load is always the **curated demo** with 2 red + 1 amber seeded defects, even
+when a key is configured; switch to `auto` or `live` explicitly and click **Re-run agent**.
+The seeded defects live in the curated fixture scenario only: a real Groq run on the
+test lead produced 0 red / 1 amber. The fail-closed gate blocks red claims in both modes.
 Copy `.env.example` to `.env` and fill a free key to try live mode. Never commit `.env`.
 
 ## 90-second demo script

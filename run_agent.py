@@ -288,10 +288,12 @@ def run_pipeline(lead: dict[str, Any] | None = None, mode: str = "auto") -> dict
     task_lead = copy.deepcopy(incoming)
 
     forced_fixture = str(get_secret("DEMO_MODE", "")).strip().lower() in {"fixture", "replay"}
-    wants_live = mode == "live" or (
-        mode == "auto"
-        and not forced_fixture
-        and bool(get_secret("GROQ_API_KEY") or get_secret("GEMINI_API_KEY"))
+    wants_live = not forced_fixture and (
+        mode == "live"
+        or (
+            mode == "auto"
+            and bool(get_secret("GROQ_API_KEY") or get_secret("GEMINI_API_KEY"))
+        )
     )
 
     if not wants_live:

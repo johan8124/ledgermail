@@ -23,7 +23,7 @@
   cannot guarantee truth; the human is the final arbiter and every action is audited.
 - Fixture mode is intentionally deterministic. It will replay the same seeded defects
   on every run, including after a human resolves them in a previous session; use
-  "Re-run agent" to reset.
+  "Run agent" to reset.
 
 ## Bias and failure cases
 

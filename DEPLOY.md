@@ -20,8 +20,8 @@ environment. The steps below are prepared, not executed.
 
 ## Judge without a key
 
-No secrets required. With both keys absent, `run_pipeline` selects fixture replay
-automatically; the badge reads "Fixture replay (no key)". The full Claim Ledger,
+No secrets required. With both keys absent, the app opens the Demo workspace (Northstar)
+automatically. The full Claim Ledger,
 rejection path, gate and simulated dispatch work offline. Set `DEMO_MODE=fixture` to
 force this even when a key is configured.
 

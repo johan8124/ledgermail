@@ -28,14 +28,14 @@ button stays locked until the human resolves every red claim.
    action is appended to an audit trail.
 5. Clicking Send simulates dispatch: `outbox.jsonl` and `evidence-pack.json` are written.
 
-First load always opens the curated deterministic fixture scenario with 2 red + 1 amber
-seeded defects — no API key, no network, no latency risk. Live mode is opt-in via the
-sidebar. A real Groq run on the test lead produced 0 red / 1 amber; the fail-closed
-gate blocks red claims in both modes.
+First load always opens the Demo workspace (Northstar) with 2 blocked and 1 review
+claim — no API key, no network, no latency risk. Live analysis is opt-in via the sidebar.
+A real Groq run on the test lead produced 0 blocked / 1 review; the fail-closed gate
+blocks claims in both modes.
 
 ## Demo summary and human checkpoint
 
-The 90-second core shows the seeded defects: "Series B" against a cited "Series A"
+The 90-second core shows the blocked claims: "Series B" against a cited "Series A"
 (red contradiction), "team doubled" inferred from a careers page (red inference), and
 "SOC2 Q3 priority" (amber unsourced). The founder deletes the contradicted sentence,
 softens the inference to a question, watches the gate unlock, and clicks Send. Full
@@ -103,9 +103,9 @@ Send; amber claims (unsourced) are visible but non-blocking.
 How it works: CrewAI Researcher/Scorer/Writer on free-tier Groq openai/gpt-oss-120b
 (optional Gemini Flash) -> Claim Ledger -> human resolution (delete/soften/attach/verify) ->
 fail-closed gate (red == 0 AND all sentences mapped) -> simulated Send writing
-outbox.jsonl + evidence-pack.json. Default fixture replay needs no key.
+outbox.jsonl + evidence-pack.json. The Demo workspace needs no key.
 
-Demo: 90-second core showing seeded defects: "Series B" vs cited "Series A" (red),
+Demo: 90-second core showing blocked claims: "Series B" vs cited "Series A" (blocked),
 "team doubled" inferred from a careers page (red), "SOC2 Q3 priority" (amber).
 Founder deletes the contradicted claim and softens the inference; gate unlocks.
 

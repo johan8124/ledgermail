@@ -15,10 +15,10 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-No key needed: fixture replay is the default. For the optional live free-tier path:
+No key needed: the Demo workspace opens by default. For the optional live free-tier path:
 `GROQ_API_KEY=... streamlit run app.py`; model is configurable via `GROQ_MODEL`
 (default `openai/gpt-oss-120b`). `DEMO_MODE=fixture` forces replay even with a key.
-One-click path: open app -> Click **Re-run agent** -> Claim Ledger -> delete
+One-click path: open app -> Click **Run agent** -> Claim Ledger -> delete
 the contradicted "Series B" claim -> soften the inference -> **Send**.
 
 Docs: [architecture](docs/ARCHITECTURE.md) · [Devpost copy](docs/DEVPOST.md) ·
@@ -89,14 +89,14 @@ No key is needed. Fixture replay is the default and is deterministic.
 
 | Mode | How | Behavior |
 |---|---|---|
-| `fixture` (default without keys) | no env vars, or `DEMO_MODE=fixture` | Replays `data/fixtures.json`; badge "Fixture replay (no key)" |
+| `fixture` (default without keys) | no env vars, or `DEMO_MODE=fixture` | Opens the Demo workspace (Northstar) from `data/fixtures.json` |
 | `auto` | set `GROQ_API_KEY` or `GEMINI_API_KEY` | Runs the free-tier live path (CrewAI, or direct Groq adapter when absent); on any error falls back with a visible banner |
 | `live` | UI selector "live (requires key)" | Forces live; still falls back safely on error |
 
-The first load is always the **curated demo** with 2 red + 1 amber seeded defects, even
-when a key is configured; switch to `auto` or `live` explicitly and click **Re-run agent**.
-The seeded defects live in the curated fixture scenario only: a real Groq run on the
-test lead produced 0 red / 1 amber. The fail-closed gate blocks red claims in both modes.
+The first load always opens the **Demo workspace (Northstar)** with 2 blocked and 1 review
+claim, even when a key is configured; switch to `auto` or `live` explicitly and click
+**Run agent**. Those blocked claims live in the demo workspace only: a real Groq run on
+the test lead produced 0 blocked / 1 review. The fail-closed gate blocks claims in both modes.
 Copy `.env.example` to `.env` and fill a free key to try live mode. Never commit `.env`.
 
 ## 90-second demo script
@@ -104,7 +104,7 @@ Copy `.env.example` to `.env` and fill a free key to try live mode. Never commit
 | Time | Action | What judges see |
 |---:|---|---|
 | 0-10s | Open app | Title, tagline, badge, one instruction line: "Review every sentence. Red claims block Send." |
-| 10-20s | Click "Re-run agent" | Draft appears left, Claim Ledger right, Send locked: "2 red claims unresolved" |
+| 10-20s | Click "Run agent" | Draft composer left, Claim Ledger right, Send locked: "Blocked by 2 claims" |
 | 20-35s | Highlight `c2` | "Series B" cites a source saying "Series A" — 🔴 contradiction |
 | 35-45s | Highlight `c4` | "team doubled" inferred from a careers page — 🔴 inference |
 | 45-55s | Highlight `c5` | "SOC2 Q3 priority" — 🟡 unsourced, non-blocking |

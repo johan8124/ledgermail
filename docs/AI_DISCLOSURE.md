@@ -22,8 +22,8 @@ mode makes zero model calls. The app runs with no key at all.
 Key resolution lives in `config.py`: environment variables first, then `.env`
 (loaded by python-dotenv with a fallback parser), then `st.secrets` for Streamlit
 Community Cloud. Key values are never printed or logged. The app's first load always
-opens the curated fixture scenario with 2 red + 1 amber seeded defects; live mode is
-opt-in. A real Groq run on the test lead produced 0 red / 1 amber, and the fail-closed
+opens the Demo workspace (Northstar) with 2 blocked and 1 review claim; live analysis is
+opt-in. A real Groq run on the test lead produced 0 blocked / 1 review, and the fail-closed
 gate blocks red claims in both modes. `DEMO_MODE=fixture` forces replay and disables
 auto/live selection.
 

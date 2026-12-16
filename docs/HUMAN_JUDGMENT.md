@@ -30,7 +30,7 @@ reviewer must do real work before the gate opens.
 1. Open the Claim Ledger. Row `c2` (sentence 1) reads "Northstar raised a Series B"
    and cites `site_scrape`, whose span says "Series A". Status: 🔴 red.
 2. Set **Action** = `delete` and **Note** = `source says Series A`.
-3. Click **Apply ledger actions**.
+3. Click **Apply claim actions**.
 4. The sentence is marked deleted, `c2` is excluded from the blocking count, an
    audit record is appended, and the red count drops from 2 to 1. `draft_text()`
    excludes deleted sentences, so "Series B" is absent from the final draft.

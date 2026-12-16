@@ -11,6 +11,7 @@ __pycache__/
 .venv/
 .streamlit/*
 !.streamlit/secrets.toml.example
+!.streamlit/config.toml
 outbox.jsonl
 evidence-pack.json
 .DS_Store

@@ -44,7 +44,7 @@ ACTION_TO_RESOLUTION = {
     "Mark verified": "mark_verified",
     "Attach source": "attach_source",
 }
-ACTION_OPTIONS = ["—", *ACTION_TO_RESOLUTION.keys()]
+ACTION_OPTIONS = ["— No change —", *ACTION_TO_RESOLUTION.keys()]
 
 st.set_page_config(page_title="LedgerMail", layout="wide")
 
@@ -106,10 +106,16 @@ h1, h2, h3, .wordmark {
 .source-chip {
   border: 1px solid var(--line); color: var(--slate); background: #FAFAF8;
 }
+.source-wrap { text-align: right; white-space: nowrap; }
 .status-pill, .source-chip { padding-right: 8px; margin-right: 4px; }
 .claim-meta { min-width: fit-content; overflow: visible; }
 .claim-meta .claim-name { margin-top: 4px; }
-div[data-testid="stColumn"] > div { overflow: visible; min-width: fit-content; }
+div[data-testid="stContainer"], div[data-testid="stColumn"],
+div[data-testid="stColumn"] > div {
+  max-width: 100%; min-width: 0; box-sizing: border-box; overflow: visible;
+}
+[data-testid="stTextInput"] input { width: 100% !important; }
+[data-testid="stSelectbox"] { max-width: 100%; }
 .row-card {
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
   padding: 0.65rem 0.8rem; margin-bottom: 0.5rem;
@@ -375,41 +381,46 @@ with right:
     st.session_state.claim_order = claim_order
     for index, claim in enumerate(ledger["claims"]):
         with st.container(border=True):
-            c_meta, c_source, c_action, c_note = st.columns(
-                [2.6, 1.45, 1.7, 1.8], gap="small", vertical_alignment="center"
+            top_left, top_right = st.columns(
+                [2.6, 1.4], gap="small", vertical_alignment="center"
             )
-            with c_meta:
+            with top_left:
                 st.markdown(
                     f'<div class="claim-meta">{pill(claim)}'
                     f'<div class="claim-name">{_esc(claim_label(claim))}</div></div>',
                     unsafe_allow_html=True,
                 )
-            with c_source:
+            with top_right:
                 st.markdown(
-                    f'<span class="source-chip">{_esc(source_label(claim))}</span>',
+                    f'<div class="source-wrap"><span class="source-chip">'
+                    f'{_esc(source_label(claim))}</span></div>',
                     unsafe_allow_html=True,
                 )
-            with c_action:
+
+            action_col, note_col = st.columns(
+                [1.1, 1.9], gap="small", vertical_alignment="center"
+            )
+            with action_col:
                 st.selectbox(
                     f"Action for {claim_label(claim)}",
                     ACTION_OPTIONS,
                     key=f"act_{index}",
                     label_visibility="collapsed",
                 )
-            with c_note:
+            with note_col:
                 st.text_input(
                     f"Note for {claim_label(claim)}",
                     value=(claim.get("resolution") or {}).get("note", "") or "",
                     key=f"note_{index}",
                     label_visibility="collapsed",
-                    placeholder="Note",
+                    placeholder="Note (required for Mark verified)",
                 )
 
     if st.button("Apply claim actions"):
         applied = 0
         for index, claim_id in enumerate(claim_order):
             action = str(st.session_state[f"act_{index}"])
-            if action == "—":
+            if action.startswith("—"):
                 continue
             note = str(st.session_state[f"note_{index}"] or "").strip()
             kwargs: dict[str, str] = {}

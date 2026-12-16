@@ -8,7 +8,7 @@ environment. The steps below are prepared, not executed.
 1. Push this folder to GitHub (`main` branch, `app.py` at the repository root). Local repo is initialized and committed; remote push is HUMAN REQUIRED (`gh` unavailable).
 2. Sign in at <https://share.streamlit.io> with GitHub.
 3. **Create app** -> **Deploy a public app from GitHub**.
-4. Select repo `founder-agent-hackathon`, branch `main`, main file `app.py`, Python 3.11+.
+4. Select repo `ledgermail`, branch `main`, main file `app.py`, Python 3.11+.
 5. Advanced settings -> Secrets -> optionally add:
    ```toml
    GROQ_API_KEY = "gsk_..."

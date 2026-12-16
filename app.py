@@ -68,7 +68,7 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   color: var(--ink);
   font-family: 'Inter', system-ui, sans-serif;
 }
-.block-container { max-width: 1280px; padding-top: 1.5rem; padding-bottom: 2.4rem; }
+.block-container { max-width: 1280px; padding-top: 2rem; padding-bottom: 2.4rem; overflow: visible; }
 #MainMenu, footer, .stDeployButton { visibility: hidden; }
 h1, h2, h3, .wordmark {
   font-family: 'Fraunces', Georgia, serif;
@@ -92,17 +92,19 @@ h1, h2, h3, .wordmark {
   color: var(--slate); font-size: 0.84rem;
   border-top: 1px solid var(--line); padding-top: 0.7rem; margin: 0.8rem 0 1.15rem;
 }
-.pill {
-  display: inline-block; border-radius: 999px; padding: 0.18rem 0.55rem;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 0.68rem; letter-spacing: 0.06em; font-weight: 500;
+.status-pill, .source-chip {
+  display: inline-block; white-space: nowrap; word-break: keep-all;
+  border-radius: 999px; padding: 2px 8px; font-size: 11px;
+  letter-spacing: 0.04em; text-transform: uppercase;
 }
-.pill.blocked { color: var(--red); background: #FEF2F2; }
-.pill.review { color: var(--amber); background: #FFFBEB; }
-.pill.verified { color: var(--green); background: #F0FDF4; }
-.chip {
-  display: inline-block; border: 1px solid var(--line); border-radius: 999px;
-  padding: 0.14rem 0.5rem; font-size: 0.72rem; color: var(--slate); background: #FAFAF8;
+.status-pill {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500;
+}
+.status-pill.blocked { color: var(--red); background: #FEF2F2; }
+.status-pill.review { color: var(--amber); background: #FFFBEB; }
+.status-pill.verified { color: var(--green); background: #F0FDF4; }
+.source-chip {
+  border: 1px solid var(--line); color: var(--slate); background: #FAFAF8;
 }
 .row-card {
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
@@ -147,9 +149,12 @@ h1, h2, h3, .wordmark {
 .audit-table td { border-bottom: 1px solid var(--line); padding: 0.45rem 0.5rem; color: var(--ink); }
 .stButton > button { border-radius: 8px; transition: transform 150ms ease-out, box-shadow 150ms ease-out; }
 .stButton > button:active { transform: scale(0.97); }
-[data-testid="stTextInput"] input, [data-testid="stSelectbox"] > div {
+[data-testid="stTextInput"] input, [data-testid="stSelectbox"] > div,
+[data-testid="stTextArea"] textarea {
   font-family: 'Inter', sans-serif;
 }
+[data-testid="stTextArea"] textarea { resize: none !important; line-height: 1.45; }
+div[data-testid="stContainer"] { border-radius: 10px; }
 </style>
 """,
     unsafe_allow_html=True,
@@ -188,7 +193,7 @@ def source_label(claim: dict[str, Any]) -> str:
 
 def pill(claim: dict[str, Any]) -> str:
     status = claim.get("status", "amber")
-    return f'<span class="pill {PILL_CLASS.get(status, "review")}">{STATUS_TEXT.get(status, "REVIEW")}</span>'
+    return f'<span class="status-pill {PILL_CLASS.get(status, "review")}">{STATUS_TEXT.get(status, "REVIEW")}</span>'
 
 
 def blocker_line(ledger: dict[str, Any]) -> str:
@@ -291,7 +296,7 @@ st.markdown(
 st.markdown(
     '<div class="status-strip">'
     f'<span>{len(ledger["draft_sentences"])} sentences · {word_total} words</span>'
-    f'<span class="pill {"blocked" if counts["red"] else "verified"}">{counts["red"]} blocked</span>'
+    f'<span class="status-pill {"blocked" if counts["red"] else "verified"}">{counts["red"]} blocked</span>'
     f'<span>{"Send locked" if not send_enabled else "Send ready"}</span>'
     "</div>",
     unsafe_allow_html=True,
@@ -331,26 +336,28 @@ with left:
     st.subheader("Draft composer")
     for sentence in sorted(ledger["draft_sentences"], key=lambda s: s["sentence_id"]):
         sid = sentence["sentence_id"]
-        st.markdown('<div class="row-card">', unsafe_allow_html=True)
-        col_no, col_text, col_drop = st.columns([0.45, 5.2, 0.9])
-        with col_no:
-            st.markdown(f'<div class="rownum">{sid}</div>', unsafe_allow_html=True)
-        with col_text:
-            st.text_input(
-                f"Sentence {sid}",
-                value=sentence["text"],
-                key=f"draft_{sid}",
-                label_visibility="collapsed",
+        with st.container(border=True):
+            col_no, col_text, col_drop = st.columns(
+                [0.45, 5.2, 0.9], vertical_alignment="center"
             )
-        with col_drop:
-            st.checkbox(
-                "Drop",
-                value=bool(sentence.get("deleted")),
-                key=f"drop_{sid}",
-                disabled=True,
-                label_visibility="collapsed",
-            )
-        st.markdown("</div>", unsafe_allow_html=True)
+            with col_no:
+                st.markdown(f'<div class="rownum">{sid}</div>', unsafe_allow_html=True)
+            with col_text:
+                st.text_area(
+                    f"Sentence {sid}",
+                    value=sentence["text"],
+                    key=f"draft_{sid}",
+                    height=70,
+                    label_visibility="collapsed",
+                )
+            with col_drop:
+                st.checkbox(
+                    "Drop",
+                    value=bool(sentence.get("deleted")),
+                    key=f"drop_{sid}",
+                    disabled=True,
+                    label_visibility="collapsed",
+                )
 
     if st.button("Save draft edits"):
         for sentence in st.session_state.ledger["draft_sentences"]:
@@ -363,36 +370,37 @@ with right:
     claim_order = [claim["claim_id"] for claim in ledger["claims"]]
     st.session_state.claim_order = claim_order
     for index, claim in enumerate(ledger["claims"]):
-        st.markdown('<div class="row-card">', unsafe_allow_html=True)
-        c_status, c_claim, c_source, c_action, c_note = st.columns([1.0, 1.4, 0.95, 1.55, 1.3])
-        with c_status:
-            st.markdown(pill(claim), unsafe_allow_html=True)
-        with c_claim:
-            st.markdown(
-                f'<div class="claim-name">{_esc(claim_label(claim))}</div>',
-                unsafe_allow_html=True,
+        with st.container(border=True):
+            c_status, c_claim, c_source, c_action, c_note = st.columns(
+                [1.05, 2.1, 1.35, 1.7, 1.8], vertical_alignment="center"
             )
-        with c_source:
-            st.markdown(
-                f'<span class="chip">{_esc(source_label(claim))}</span>',
-                unsafe_allow_html=True,
-            )
-        with c_action:
-            st.selectbox(
-                f"Action for {claim['claim_id']}",
-                ACTION_OPTIONS,
-                key=f"act_{index}",
-                label_visibility="collapsed",
-            )
-        with c_note:
-            st.text_input(
-                f"Note for {claim['claim_id']}",
-                value=(claim.get("resolution") or {}).get("note", "") or "",
-                key=f"note_{index}",
-                label_visibility="collapsed",
-                placeholder="Note",
-            )
-        st.markdown("</div>", unsafe_allow_html=True)
+            with c_status:
+                st.markdown(pill(claim), unsafe_allow_html=True)
+            with c_claim:
+                st.markdown(
+                    f'<div class="claim-name">{_esc(claim_label(claim))}</div>',
+                    unsafe_allow_html=True,
+                )
+            with c_source:
+                st.markdown(
+                    f'<span class="source-chip">{_esc(source_label(claim))}</span>',
+                    unsafe_allow_html=True,
+                )
+            with c_action:
+                st.selectbox(
+                    f"Action for {claim_label(claim)}",
+                    ACTION_OPTIONS,
+                    key=f"act_{index}",
+                    label_visibility="collapsed",
+                )
+            with c_note:
+                st.text_input(
+                    f"Note for {claim_label(claim)}",
+                    value=(claim.get("resolution") or {}).get("note", "") or "",
+                    key=f"note_{index}",
+                    label_visibility="collapsed",
+                    placeholder="Note",
+                )
 
     if st.button("Apply claim actions"):
         applied = 0
@@ -433,7 +441,7 @@ with right:
             st.markdown(
                 '<div class="source-card">'
                 f'<div class="source-title">{_esc(source.get("title", source.get("source_id", "Source")))} '
-                f'<span class="chip">{_esc(source.get("source_type", "source"))}</span></div>'
+                f'<span class="source-chip">{_esc(SOURCE_LABELS.get(source.get("source_id"), "Source"))}</span></div>'
                 f'<div class="source-text">{_esc(str(source.get("text", ""))[:260])}</div>'
                 f'<div class="source-text">{_esc(source.get("url", ""))}</div>'
                 "</div>",
@@ -539,4 +547,4 @@ with c3:
         '<div class="metric-value">~90 s</div><div class="metric-note">estimate</div></div>',
         unsafe_allow_html=True,
     )
-st.caption("≥80% prep-time target; full measurement protocol in docs/TIME_SAVED.md.")
+st.caption("Target ≥80% less first-touch prep time; manual and review times are estimates.")

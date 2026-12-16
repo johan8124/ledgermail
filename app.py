@@ -68,7 +68,18 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   color: var(--ink);
   font-family: 'Inter', system-ui, sans-serif;
 }
-.block-container { max-width: 1280px; padding-top: 2rem; padding-bottom: 2.4rem; overflow: visible; }
+.block-container { max-width: 1280px; padding-top: 2rem; padding-bottom: 150px; overflow: visible; }
+[data-testid="stVerticalBlock"]:has(> div > span#dispatch-anchor) {
+  position: sticky; bottom: 0; z-index: 50; background: #F7F5F0;
+  border-top: 1px solid var(--line); padding: 12px 16px; margin-top: 16px;
+  box-shadow: 0 -4px 12px rgba(0,0,0,0.04); max-height: 120px;
+}
+.dispatch-note { color: var(--slate); font-size: 0.8rem; margin: 0.2rem 0 0.4rem; }
+.dispatch-pulse { animation: dispatchPulse 1.2s ease-out; }
+@keyframes dispatchPulse {
+  0% { box-shadow: 0 0 0 0 rgba(17,24,39,0.22); }
+  100% { box-shadow: 0 0 0 12px rgba(17,24,39,0); }
+}
 #MainMenu, footer, .stDeployButton { visibility: hidden; }
 h1, h2, h3, .wordmark {
   font-family: 'Fraunces', Georgia, serif;
@@ -190,6 +201,8 @@ def _new_run(mode: str) -> None:
     st.session_state.banner = ledger["meta"].get("banner")
     st.session_state.requested_mode = mode
     st.session_state.sent = False
+    st.session_state["last_action_msg"] = ""
+    st.session_state["scroll_to_dispatch"] = False
     _clear_widget_state(("draft_", "drop_", "act_", "note_"))
 
 
@@ -448,55 +461,113 @@ with right:
                 st.error(f"{claim_label(ledger['claims'][index])}: {exc}")
         if applied:
             _clear_widget_state(("act_", "note_"))
+            refreshed = st.session_state.ledger
+            unlocked, _ = evaluate_send_gate(refreshed, refreshed.get("sources", []))
+            remaining = count_by_status(refreshed)["red"]
+            st.session_state["last_action_msg"] = (
+                "Send unlocked — ready to dispatch."
+                if unlocked
+                else f"{remaining} red claim(s) remain — Send still locked."
+            )
+            st.session_state["scroll_to_dispatch"] = True
             st.rerun()
-
-    with st.expander("Evidence", expanded=True):
-        for source in ledger.get("sources", []):
-            st.markdown(
-                '<div class="source-card">'
-                f'<div class="source-title">{_esc(source.get("title", source.get("source_id", "Source")))} '
-                f'<span class="source-chip">{_esc(SOURCE_LABELS.get(source.get("source_id"), "Source"))}</span></div>'
-                f'<div class="source-text">{_esc(str(source.get("text", ""))[:260])}</div>'
-                f'<div class="source-text">{_esc(source.get("url", ""))}</div>'
-                "</div>",
-                unsafe_allow_html=True,
-            )
-        for claim in ledger["claims"]:
-            if claim.get("status") != "red" or claim.get("deleted"):
-                continue
-            sentence = next(
-                (s for s in ledger["draft_sentences"] if s["sentence_id"] == claim["sentence_id"]),
-                {},
-            )
-            draft_col, source_col = st.columns(2)
-            with draft_col:
-                st.markdown(
-                    '<div class="source-card"><div class="source-title">Draft says</div>'
-                    f'<div class="conflict">{_esc(sentence.get("text", ""))}</div></div>',
-                    unsafe_allow_html=True,
-                )
-            with source_col:
-                st.markdown(
-                    '<div class="source-card"><div class="source-title">Source says</div>'
-                    f'<div class="conflict">{_esc(claim.get("source_span", "no span"))}</div></div>',
-                    unsafe_allow_html=True,
-                )
 
 # ------------------------------------------------------------------ dispatch
 ledger = st.session_state.ledger
 send_enabled, gate_reason = evaluate_send_gate(ledger, ledger.get("sources", []))
+red_count = count_by_status(ledger)["red"]
 
-st.markdown("---")
-st.subheader("Dispatch")
-if send_enabled:
-    if st.button("Send outreach", type="primary"):
-        _dispatch(ledger)
-        st.success("Dispatched. Wrote outbox.jsonl and evidence-pack.json.")
-else:
-    st.button("Send outreach", disabled=True, type="primary")
-    st.markdown(f'<div class="blocker">{_esc(blocker_line(ledger))}</div>', unsafe_allow_html=True)
-if st.session_state.get("sent"):
-    st.caption("Last dispatch: outbox.jsonl and evidence-pack.json in the project folder.")
+with st.container():
+    st.markdown('<span id="dispatch-anchor"></span>', unsafe_allow_html=True)
+    status_col, action_col = st.columns([4, 1], vertical_alignment="center")
+    with status_col:
+        if send_enabled:
+            st.markdown(
+                '<span class="status-pill verified">READY · SEND UNLOCKED</span>',
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                '<div class="dispatch-note">All claims verified. Send outreach is ready.</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(
+                f'<span class="status-pill blocked">{red_count} BLOCKED · SEND LOCKED</span>',
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                f'<div class="blocker">{_esc(blocker_line(ledger))}</div>',
+                unsafe_allow_html=True,
+            )
+        if st.session_state.get("last_action_msg"):
+            st.markdown(
+                f'<div class="dispatch-note">{_esc(st.session_state["last_action_msg"])}</div>',
+                unsafe_allow_html=True,
+            )
+        if st.session_state.get("sent"):
+            st.caption("Last dispatch: outbox.jsonl and evidence-pack.json in the project folder.")
+    with action_col:
+        if send_enabled:
+            if st.button("Send outreach", type="primary"):
+                _dispatch(ledger)
+                st.session_state["last_action_msg"] = (
+                    "Dispatched. Wrote outbox.jsonl and evidence-pack.json."
+                )
+                st.success("Dispatched. Wrote outbox.jsonl and evidence-pack.json.")
+        else:
+            st.button("Send outreach", disabled=True, type="primary")
+
+if st.session_state.get("scroll_to_dispatch"):
+    st.components.v1.html(
+        """
+<script>
+(function () {
+  var target = document.querySelector('#dispatch-anchor');
+  var bar = target ? target.closest('[data-testid="stVerticalBlock"]') : null;
+  var node = bar || target || document.querySelector('.dispatch-bar');
+  if (!node) return;
+  node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  node.classList.add('dispatch-pulse');
+  window.setTimeout(function () { node.classList.remove('dispatch-pulse'); }, 1300);
+})();
+</script>
+""",
+        height=0,
+    )
+    st.session_state["scroll_to_dispatch"] = False
+
+# ------------------------------------------------------------------ evidence
+with st.expander("Evidence", expanded=True):
+    for source in ledger.get("sources", []):
+        st.markdown(
+            '<div class="source-card">'
+            f'<div class="source-title">{_esc(source.get("title", source.get("source_id", "Source")))} '
+            f'<span class="source-chip">{_esc(SOURCE_LABELS.get(source.get("source_id"), "Source"))}</span></div>'
+            f'<div class="source-text">{_esc(str(source.get("text", ""))[:260])}</div>'
+            f'<div class="source-text">{_esc(source.get("url", ""))}</div>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+    for claim in ledger["claims"]:
+        if claim.get("status") != "red" or claim.get("deleted"):
+            continue
+        sentence = next(
+            (s for s in ledger["draft_sentences"] if s["sentence_id"] == claim["sentence_id"]),
+            {},
+        )
+        draft_col, source_col = st.columns(2)
+        with draft_col:
+            st.markdown(
+                '<div class="source-card"><div class="source-title">Draft says</div>'
+                f'<div class="conflict">{_esc(sentence.get("text", ""))}</div></div>',
+                unsafe_allow_html=True,
+            )
+        with source_col:
+            st.markdown(
+                '<div class="source-card"><div class="source-title">Source says</div>'
+                f'<div class="conflict">{_esc(claim.get("source_span", "no span"))}</div></div>',
+                unsafe_allow_html=True,
+            )
 
 # ------------------------------------------------------------------ proof panels
 with st.expander("Before / after"):

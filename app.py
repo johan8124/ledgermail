@@ -80,14 +80,19 @@ def _before_after_frame(initial: dict[str, Any], current: dict[str, Any]) -> pd.
     return pd.DataFrame(rows)
 
 
-def _dispatch(ledger: dict[str, Any], gate_reason: str | None) -> None:
+def _dispatch(ledger: dict[str, Any]) -> None:
+    # Defense in depth: never trust a caller-supplied gate result.
+    send_enabled, gate_reason = evaluate_send_gate(ledger, ledger.get("sources", []))
+    if not send_enabled:
+        st.error(f"Send blocked: {gate_reason}")
+        return
     ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
     record = {
         "ts": ts,
         "lead_id": ledger["lead"].get("lead_id", "lead-001"),
         "draft": draft_text(ledger),
         "claim_counts": count_by_status(ledger),
-        "gate": {"send_enabled": True, "reason": gate_reason},
+        "gate": {"send_enabled": send_enabled, "reason": gate_reason},
         "model_badge": ledger["meta"].get("model_badge", "unknown"),
         "mode": ledger["meta"].get("mode", "fixture"),
     }
@@ -103,7 +108,7 @@ def _dispatch(ledger: dict[str, Any], gate_reason: str | None) -> None:
         "audit_trail": ledger["audit_trail"],
         "timings": ledger["timings"],
         "gate_result": {
-            "send_enabled": True,
+            "send_enabled": send_enabled,
             "reason": gate_reason,
             "formula": "count(red_claims) == 0 AND all_sentences_mapped == True",
         },
@@ -256,7 +261,7 @@ send_enabled, gate_reason = evaluate_send_gate(ledger, ledger.get("sources", [])
 st.markdown("---")
 st.subheader("Dispatch")
 if st.button("Send", disabled=not send_enabled, type="primary"):
-    _dispatch(ledger, gate_reason)
+    _dispatch(ledger)
     st.success(f"Sent (simulated): {OUTBOX.name} and {EVIDENCE.name} written")
 if send_enabled:
     st.success("Gate open: zero red claims and every sentence is mapped.")

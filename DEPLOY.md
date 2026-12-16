@@ -1,0 +1,35 @@
+# Deploy — Streamlit Community Cloud
+
+Status: **NOT VERIFIED** — no deployment URL or credentials are available in this
+environment. The steps below are prepared, not executed.
+
+## Steps
+
+1. Push this folder to GitHub (`main` branch, `app.py` at the repository root). Local repo is initialized and committed; remote push is HUMAN REQUIRED (`gh` unavailable).
+2. Sign in at <https://share.streamlit.io> with GitHub.
+3. **Create app** -> **Deploy a public app from GitHub**.
+4. Select repo `founder-agent-hackathon`, branch `main`, main file `app.py`, Python 3.11+.
+5. Advanced settings -> Secrets -> optionally add:
+   ```toml
+   GROQ_API_KEY = "gsk_..."
+   DEMO_MODE = "auto"
+   ```
+   Template: `.streamlit/secrets.toml.example`. Never commit the real `secrets.toml`.
+6. Click **Deploy**. First boot installs `requirements.txt`. With no key the app still works in fixture mode.
+
+## Judge without a key
+
+No secrets required. With both keys absent, `run_pipeline` selects fixture replay
+automatically; the badge reads "Fixture replay (no key)". The full Claim Ledger,
+rejection path, gate and simulated dispatch work offline. Set `DEMO_MODE=fixture` to
+force this even when a key is configured.
+
+## Local run
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+On any live-mode error the app shows a banner and falls back to fixtures, so a quota
+exhaustion cannot break the demo.

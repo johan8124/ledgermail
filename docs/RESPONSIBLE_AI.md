@@ -1,0 +1,44 @@
+# Responsible AI — LedgerMail
+
+## Data
+
+- All fixture leads, companies, URLs and quotes are synthetic. `northstar.example`
+  is a reserved example domain. No real person's name, email or private record is used.
+- The demo path performs **no web or LinkedIn scraping**. Enrichment is three static
+  snippets in `data/fixtures.json`. A live enrichment adapter would need separate
+  authorization and terms-of-service review; none is shipped.
+- No credentials are committed. `.env` is gitignored; `.env.example` contains blanks only.
+- "Send" is simulated: it appends to `outbox.jsonl` and writes `evidence-pack.json`.
+  No SMTP, SES or SendGrid integration exists, so no external message is ever sent.
+
+## Known limitations
+
+- The deterministic `entailment_checker` uses stage-number contradiction detection,
+  doubling detection, priority detection and token overlap. It can produce false
+  positives (paraphrases with low lexical overlap) and false negatives (shared words
+  that do not actually entail the claim). It is an aid, not an authority.
+- Thin-data leads produce thin drafts. The protocol is designed to say "unknown"
+  rather than fill gaps with plausible-sounding facts.
+- Live-model output can still be wrong. The Claim Ledger makes errors visible, but it
+  cannot guarantee truth; the human is the final arbiter and every action is audited.
+- Fixture mode is intentionally deterministic. It will replay the same seeded defects
+  on every run, including after a human resolves them in a previous session; use
+  "Re-run agent" to reset.
+
+## Bias and failure cases
+
+- Personalization relies on company-stage and hiring signals. These can encode bias
+  toward well-funded or fast-growing companies; the Scorer is instructed to lower
+  scores when evidence is thin.
+- A founder under time pressure may click through amber claims. Amber is non-blocking
+  by design; the tradeoff is documented on screen and in the demo script.
+- If a source snippet is stale, the checker may mark a true claim red. The resolution
+  path "mark verified with note" exists for this case and is audited.
+
+## Quota exhaustion
+
+If a free-tier quota is exhausted, rate limited, or the model returns malformed JSON,
+`run_pipeline` catches the exception, shows the error class in a visible banner,
+appends it to `audit_trail` and `meta.fallback_events`, and replays fixtures. The demo
+still completes and the gate still enforces the same rules. `DEMO_MODE=fixture`
+guarantees this behavior even when a key is configured.

@@ -1,0 +1,133 @@
+# LedgerMail
+
+**Tagline:** AI drafts the email. You audit the claims. Nothing unsourced leaves the building.
+
+**Links:** Repository: `[TODO: public GitHub URL]` · Deployed app: `[TODO: Streamlit URL]` · Demo video: `[TODO: YouTube/Vimeo URL]`
+
+## Problem
+
+Founders send hundreds of first touches. Generic AI tools write fluent emails that
+quietly invent funding rounds, headcount and priorities. Fact-checking each draft by
+hand takes roughly 22 minutes per lead (ESTIMATED baseline). Shipping the unchecked
+draft risks credibility with exactly the people you want to impress.
+
+## Solution
+
+LedgerMail turns one inbound lead into a personalized first touch **and a Claim Ledger**:
+a table mapping every sentence to the source span that supports it. Bright red claims
+are contradictions or inferences; amber claims are unsourced but allowed. The Send
+button stays locked until the human resolves every red claim.
+
+## How it works
+
+1. Read a synthetic lead and three source snippets (site scrape, careers page, CRM note).
+2. CrewAI Researcher extracts quoted spans; Scorer scores fit; Writer produces a
+   <=140-word draft and a Claim Ledger JSON.
+3. A deterministic fail-closed gate checks `red claims == 0` and `all sentences mapped`.
+4. The human deletes, softens, attaches a source span, or verifies with a note. Every
+   action is appended to an audit trail.
+5. Clicking Send simulates dispatch: `outbox.jsonl` and `evidence-pack.json` are written.
+
+Demo path defaults to deterministic fixture replay: no API key, no network, no latency risk.
+
+## Demo summary and human checkpoint
+
+The 90-second core shows the seeded defects: "Series B" against a cited "Series A"
+(red contradiction), "team doubled" inferred from a careers page (red inference), and
+"SOC2 Q3 priority" (amber unsourced). The founder deletes the contradicted sentence,
+softens the inference to a question, watches the gate unlock, and clicks Send. Full
+timestamped script: `docs/DEMO_SCRIPT.md`.
+
+## Architecture
+
+Fixture lead -> three enrichment sources -> CrewAI Researcher / Scorer / Writer ->
+Claim Ledger -> human resolution -> fail-closed gate -> simulated Send -> outbox +
+evidence pack. Diagram: `docs/ARCHITECTURE.md`.
+
+## AI disclosure
+
+Groq Llama 3.3 70B (free tier) via CrewAI for Researcher, Scorer and Writer; optional
+Gemini Flash (free tier) adapter; deterministic local entailment helper. CrewAI is
+orchestration, not a model. Streamlit is the UI. OpenCode with `opencode/hy4-flash-free`
+was the AI coding assistant used to build this project. No paid credits or paid API
+plans are used at runtime. Calls/tokens per run are ESTIMATED in
+`docs/AI_DISCLOSURE.md`.
+
+## Time saved
+
+Automated fixture pipeline: **MEASURED** median 0.000993 s across 3 runs (pure Python,
+excludes rendering and model latency). Manual baseline ~22 min and human review ~90 s
+are **ESTIMATED**; ~80% reduction is an **ESTIMATED target, measured protocol pending**.
+See `docs/TIME_SAVED.md`.
+
+## Human judgment
+
+The agent proposes; the founder disposes. A single approve button would let a
+contradiction ship, so the reviewer must choose one of four materially different
+resolutions and record why. Details and the rejection proof: `docs/HUMAN_JUDGMENT.md`.
+
+## Responsible AI and limitations
+
+Synthetic fixture data only, no real PII, no scraping in the demo path, no real email
+sent. The deterministic entailment checker can produce false positives and negatives;
+thin-data leads stay thin; free-tier quota exhaustion falls back to fixtures with a
+visible banner. Full detail: `docs/RESPONSIBLE_AI.md`.
+
+## Free test path / setup
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Runs with no key in fixture mode. For the live free-tier path, set `GROQ_API_KEY`
+(or `GEMINI_API_KEY`); set `DEMO_MODE=fixture` to force replay. Full steps: `DEPLOY.md`.
+
+## Copy-paste submission block
+
+```text
+LedgerMail — AI drafts the email. You audit the claims. Nothing unsourced leaves the building.
+
+Problem: AI first touches invent funding rounds, headcount and priorities. Manual
+fact-checking takes ~22 minutes per lead (ESTIMATED baseline).
+
+Solution: One inbound lead becomes a personalized <=140-word draft plus a Claim Ledger
+mapping every sentence to a source span. Red claims (contradictions/inferences) block
+Send; amber claims (unsourced) are visible but non-blocking.
+
+How it works: CrewAI Researcher/Scorer/Writer on free-tier Groq Llama 3.3 (optional
+Gemini Flash) -> Claim Ledger -> human resolution (delete/soften/attach/verify) ->
+fail-closed gate (red == 0 AND all sentences mapped) -> simulated Send writing
+outbox.jsonl + evidence-pack.json. Default fixture replay needs no key.
+
+Demo: 90-second core showing seeded defects: "Series B" vs cited "Series A" (red),
+"team doubled" inferred from a careers page (red), "SOC2 Q3 priority" (amber).
+Founder deletes the contradicted claim and softens the inference; gate unlocks.
+
+Human checkpoint: The agent proposes; the founder disposes. A single approve button
+would let a contradiction ship, so each red claim needs a material decision and a
+recorded audit note.
+
+Architecture: lead fixture -> enrichment sources -> agents -> Claim Ledger -> human
+gate -> simulated dispatch -> outbox + evidence pack.
+
+AI disclosure: Groq Llama 3.3 70B free tier (Researcher/Scorer/Writer, ~8,500 ESTIMATED
+tokens/run), optional Gemini Flash free tier, local deterministic entailment helper.
+CrewAI = orchestration, Streamlit = UI. OpenCode (opencode/hy4-flash-free) was the AI
+coding assistant. No paid plans at runtime.
+
+Time saved: Fixture replay MEASURED median 0.000993 s over 3 runs (not live runtime).
+Manual ~22 min and review ~90 s ESTIMATED. >=80% reduction is an ESTIMATED target;
+measured protocol pending.
+
+Human judgment & responsible AI: Synthetic data only, no PII, no scraping, no real email.
+Entailment checker can be wrong; thin-data leads stay thin; quota exhaustion falls back
+to fixtures with a visible banner.
+
+Test path: pip install -r requirements.txt && streamlit run app.py (fixture mode, no key).
+DEMO_MODE=fixture forces replay.
+
+Repo: [TODO: public GitHub URL]
+Deployed app: [TODO: Streamlit URL]
+Video: [TODO: YouTube/Vimeo URL]
+```

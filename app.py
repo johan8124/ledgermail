@@ -106,6 +106,10 @@ h1, h2, h3, .wordmark {
 .source-chip {
   border: 1px solid var(--line); color: var(--slate); background: #FAFAF8;
 }
+.status-pill, .source-chip { padding-right: 8px; margin-right: 4px; }
+.claim-meta { min-width: fit-content; overflow: visible; }
+.claim-meta .claim-name { margin-top: 4px; }
+div[data-testid="stColumn"] > div { overflow: visible; min-width: fit-content; }
 .row-card {
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
   padding: 0.65rem 0.8rem; margin-bottom: 0.5rem;
@@ -371,14 +375,13 @@ with right:
     st.session_state.claim_order = claim_order
     for index, claim in enumerate(ledger["claims"]):
         with st.container(border=True):
-            c_status, c_claim, c_source, c_action, c_note = st.columns(
-                [1.05, 2.1, 1.35, 1.7, 1.8], vertical_alignment="center"
+            c_meta, c_source, c_action, c_note = st.columns(
+                [2.6, 1.45, 1.7, 1.8], gap="small", vertical_alignment="center"
             )
-            with c_status:
-                st.markdown(pill(claim), unsafe_allow_html=True)
-            with c_claim:
+            with c_meta:
                 st.markdown(
-                    f'<div class="claim-name">{_esc(claim_label(claim))}</div>',
+                    f'<div class="claim-meta">{pill(claim)}'
+                    f'<div class="claim-name">{_esc(claim_label(claim))}</div></div>',
                     unsafe_allow_html=True,
                 )
             with c_source:

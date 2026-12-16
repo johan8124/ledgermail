@@ -6,7 +6,7 @@
 - **Live key tested:** NOT VERIFIED — no `GROQ_API_KEY` available. `/live-smoke` needs a free Groq key.
 - **Deployment tested:** NOT VERIFIED — no public Streamlit URL. See `DEPLOY.md`.
 - **Demo video:** NOT VERIFIED — `docs/DEMO_SCRIPT.md` exists; <=3:00 recording not uploaded.
-- **Public repo pushed:** HUMAN REQUIRED — local repo initialized on `main` with clean root commit `6bb07f5`; `gh` CLI unavailable, so remote creation/push needs user credentials.
+- **Public repo pushed:** HUMAN REQUIRED — local repo initialized on `main` with a clean, secret-free commit; `gh` CLI unavailable, so remote creation/push needs user credentials.
 - **Credential exposure:** a real-looking key was found in `.env.example` and removed; history was rebuilt. Rotate that key if it was ever active.
 - **Devpost page:** NOT VERIFIED — paste content from `docs/DEVPOST.md` and fill the three link placeholders.
 

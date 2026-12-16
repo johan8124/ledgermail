@@ -1,4 +1,4 @@
-"""LedgerMail — a founder's audit workspace for AI-drafted outreach."""
+"""LedgerMail — an editorial audit workspace for AI-drafted outreach."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import pandas as pd
 import streamlit as st
 
 from claim_ledger import apply_action, evaluate_send_gate
@@ -22,6 +21,7 @@ OUTBOX = ROOT / "outbox.jsonl"
 EVIDENCE = ROOT / "evidence-pack.json"
 
 STATUS_TEXT = {"green": "VERIFIED", "amber": "REVIEW", "red": "BLOCKED"}
+PILL_CLASS = {"green": "verified", "amber": "review", "red": "blocked"}
 CLAIM_LABELS = {
     "c1": "SOC2 pain point",
     "c2": "Series B milestone",
@@ -44,45 +44,112 @@ ACTION_TO_RESOLUTION = {
     "Mark verified": "mark_verified",
     "Attach source": "attach_source",
 }
+ACTION_OPTIONS = ["—", *ACTION_TO_RESOLUTION.keys()]
 
 st.set_page_config(page_title="LedgerMail", layout="wide")
 
 st.markdown(
     """
 <style>
-  .stApp { background: #F8F7F4; color: #111827; }
-  .block-container { max-width: 1280px; padding-top: 1.4rem; padding-bottom: 2rem; }
-  #MainMenu, footer, .stDeployButton { visibility: hidden; }
-  .brand { font-family: Georgia, 'Times New Roman', serif; font-size: 2.1rem; font-weight: 700;
-           letter-spacing: -0.02em; color: #111827; margin-bottom: 0.1rem; }
-  .tagline { color: #4B5563; font-size: 0.95rem; margin-bottom: 1rem; }
-  .card { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 10px;
-          padding: 0.85rem 1rem; margin-bottom: 0.8rem; }
-  .lead-card { background: #FFFFFF; border: 1px solid #E5E7EB; border-left: 3px solid #111827;
-               border-radius: 8px; padding: 0.75rem 1rem; font-size: 0.9rem; }
-  .lead-name { color: #111827; font-weight: 600; }
-  .lead-note { color: #4B5563; margin-top: 0.25rem; }
-  .status-strip { color: #4B5563; font-size: 0.86rem; letter-spacing: 0.01em;
-                  border-top: 1px solid #E5E7EB; padding-top: 0.55rem; margin: 0.6rem 0 1rem; }
-  .metric-card { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 10px;
-                 padding: 0.75rem 0.9rem; }
-  .metric-label { color: #4B5563; font-size: 0.72rem; text-transform: uppercase;
-                  letter-spacing: 0.08em; }
-  .metric-value { color: #111827; font-family: Georgia, 'Times New Roman', serif;
-                  font-size: 1.35rem; margin-top: 0.15rem; }
-  .metric-note { color: #4B5563; font-size: 0.72rem; margin-top: 0.1rem; }
-  .blocker { color: #B91C1C; font-size: 0.9rem; line-height: 1.45; }
-  .verified { color: #15803D; }
-  .review { color: #B45309; }
-  .blocked { color: #B91C1C; }
-  .email-card { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 10px;
-                padding: 1rem 1.1rem; font-family: Georgia, 'Times New Roman', serif;
-                line-height: 1.6; color: #111827; }
-  .source-card { border-bottom: 1px solid #E5E7EB; padding: 0.4rem 0; font-size: 0.86rem; }
-  .source-card:last-child { border-bottom: none; }
-  .stDataFrame { border: 1px solid #E5E7EB; border-radius: 8px; }
-  .stButton > button { border-radius: 6px; }
-  h1, h2, h3 { font-family: Georgia, 'Times New Roman', serif; color: #111827; }
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap');
+:root {
+  --paper: #F7F5F0;
+  --surface: #FFFFFF;
+  --ink: #111827;
+  --slate: #4B5563;
+  --line: #E5E7EB;
+  --red: #B91C1C;
+  --amber: #B45309;
+  --green: #15803D;
+}
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.stApp {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Inter', system-ui, sans-serif;
+}
+.block-container { max-width: 1280px; padding-top: 1.5rem; padding-bottom: 2.4rem; }
+#MainMenu, footer, .stDeployButton { visibility: hidden; }
+h1, h2, h3, .wordmark {
+  font-family: 'Fraunces', Georgia, serif;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.wordmark { font-size: 2.2rem; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+.tagline { color: var(--slate); font-size: 0.94rem; margin: 0.15rem 0 1rem; text-wrap: pretty; }
+.lead-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ink);
+  border-radius: 12px;
+  padding: 0.85rem 1.05rem;
+  box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 8px 24px rgba(17,24,39,.04);
+}
+.lead-name { font-weight: 600; color: var(--ink); }
+.lead-note { color: var(--slate); font-size: 0.88rem; margin-top: 0.3rem; text-wrap: pretty; }
+.status-strip {
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+  color: var(--slate); font-size: 0.84rem;
+  border-top: 1px solid var(--line); padding-top: 0.7rem; margin: 0.8rem 0 1.15rem;
+}
+.pill {
+  display: inline-block; border-radius: 999px; padding: 0.18rem 0.55rem;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.68rem; letter-spacing: 0.06em; font-weight: 500;
+}
+.pill.blocked { color: var(--red); background: #FEF2F2; }
+.pill.review { color: var(--amber); background: #FFFBEB; }
+.pill.verified { color: var(--green); background: #F0FDF4; }
+.chip {
+  display: inline-block; border: 1px solid var(--line); border-radius: 999px;
+  padding: 0.14rem 0.5rem; font-size: 0.72rem; color: var(--slate); background: #FAFAF8;
+}
+.row-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 0.65rem 0.8rem; margin-bottom: 0.5rem;
+  box-shadow: 0 1px 2px rgba(17,24,39,.03);
+}
+.rownum, .claim-name {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.8rem; color: var(--ink); padding-top: 0.35rem;
+}
+.claim-name { font-family: 'Inter', sans-serif; font-weight: 600; text-wrap: balance; }
+.metric-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: 0.85rem 1rem; box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 8px 24px rgba(17,24,39,.04);
+}
+.metric-label {
+  color: var(--slate); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.09em;
+}
+.metric-value {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums; font-size: 1.35rem; color: var(--ink); margin-top: 0.25rem;
+}
+.metric-note { color: var(--slate); font-size: 0.72rem; margin-top: 0.15rem; }
+.blocker { color: var(--red); font-size: 0.9rem; line-height: 1.5; text-wrap: pretty; }
+.source-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 0.65rem 0.8rem; margin-bottom: 0.45rem;
+}
+.source-title { font-weight: 600; color: var(--ink); }
+.source-text { color: var(--slate); font-size: 0.84rem; margin-top: 0.3rem; text-wrap: pretty; }
+.conflict { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.78rem; }
+.email-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: 1.15rem 1.25rem; font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.65; color: var(--ink); box-shadow: 0 8px 24px rgba(17,24,39,.04);
+}
+.audit-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.audit-table th {
+  text-align: left; color: var(--slate); font-weight: 600;
+  border-bottom: 1px solid var(--line); padding: 0.4rem 0.5rem;
+}
+.audit-table td { border-bottom: 1px solid var(--line); padding: 0.45rem 0.5rem; color: var(--ink); }
+.stButton > button { border-radius: 8px; transition: transform 150ms ease-out, box-shadow 150ms ease-out; }
+.stButton > button:active { transform: scale(0.97); }
+[data-testid="stTextInput"] input, [data-testid="stSelectbox"] > div {
+  font-family: 'Inter', sans-serif;
+}
 </style>
 """,
     unsafe_allow_html=True,
@@ -91,6 +158,12 @@ st.markdown(
 
 def _esc(value: Any) -> str:
     return html.escape(str(value))
+
+
+def _clear_widget_state(prefixes: tuple[str, ...]) -> None:
+    for key in list(st.session_state.keys()):
+        if key.startswith(prefixes):
+            del st.session_state[key]
 
 
 def _new_run(mode: str) -> None:
@@ -102,6 +175,7 @@ def _new_run(mode: str) -> None:
     st.session_state.banner = ledger["meta"].get("banner")
     st.session_state.requested_mode = mode
     st.session_state.sent = False
+    _clear_widget_state(("draft_", "drop_", "act_", "note_"))
 
 
 def claim_label(claim: dict[str, Any]) -> str:
@@ -112,11 +186,9 @@ def source_label(claim: dict[str, Any]) -> str:
     return SOURCE_LABELS.get(claim.get("source_id"), "None")
 
 
-def status_label(claim: dict[str, Any]) -> str:
-    base = STATUS_TEXT.get(claim.get("status"), "REVIEW")
-    if claim.get("deleted"):
-        return f"{base} · DROPPED"
-    return base
+def pill(claim: dict[str, Any]) -> str:
+    status = claim.get("status", "amber")
+    return f'<span class="pill {PILL_CLASS.get(status, "review")}">{STATUS_TEXT.get(status, "REVIEW")}</span>'
 
 
 def blocker_line(ledger: dict[str, Any]) -> str:
@@ -132,77 +204,20 @@ def blocker_line(ledger: dict[str, Any]) -> str:
         text = str(claim.get("claim_text", ""))
         span = str(claim.get("source_span", ""))
         if "Series B" in text and "Series A" in span:
-            parts.append("the Series B line contradicts the website's Series A")
+            parts.append("'Series B milestone' contradicts the website's Series A")
         elif "doubled" in text.lower():
-            parts.append("the 'team doubled' line is inferred from a careers page")
+            parts.append("'Team doubled' is inferred from a careers page")
         elif span:
-            parts.append(f"'{text[:60]}' lacks support in its cited source")
+            parts.append(f"'{claim_label(claim)}' lacks support in its cited source")
         else:
-            parts.append(f"'{text[:60]}' is unverified")
+            parts.append(f"'{claim_label(claim)}' is unverified")
     return f"Blocked by {len(reds)} claims: " + "; ".join(parts) + "."
 
 
-def _draft_frame(ledger: dict[str, Any]) -> pd.DataFrame:
-    return pd.DataFrame(
-        [
-            {
-                "#": sentence["sentence_id"],
-                "Sentence": sentence["text"],
-                "Drop": bool(sentence.get("deleted")),
-            }
-            for sentence in sorted(ledger["draft_sentences"], key=lambda s: s["sentence_id"])
-        ],
-        columns=["#", "Sentence", "Drop"],
-    )
-
-
-def _ledger_frame(ledger: dict[str, Any]) -> pd.DataFrame:
-    return pd.DataFrame(
-        [
-            {
-                "Status": status_label(claim),
-                "Claim": claim_label(claim),
-                "Source": source_label(claim),
-                "Action": "—",
-                "Note": "",
-            }
-            for claim in ledger["claims"]
-        ],
-        columns=["Status", "Claim", "Source", "Action", "Note"],
-    )
-
-
-def _audit_frame(ledger: dict[str, Any]) -> pd.DataFrame:
-    labels = {claim["claim_id"]: claim_label(claim) for claim in ledger["claims"]}
-    rows = [
-        {
-            "When": entry.get("ts", ""),
-            "Actor": entry.get("actor", ""),
-            "Action": entry.get("action", ""),
-            "Claim": labels.get(entry.get("claim_id"), entry.get("claim_id", "")),
-            "Before": entry.get("before", ""),
-            "After": entry.get("after", ""),
-            "Note": entry.get("note", ""),
-        }
-        for entry in ledger.get("audit_trail", [])
-    ]
-    return pd.DataFrame(rows, columns=["When", "Actor", "Action", "Claim", "Before", "After", "Note"])
-
-
-def _before_after_frame(initial: dict[str, Any], current: dict[str, Any]) -> pd.DataFrame:
-    before = {claim["claim_id"]: claim for claim in initial["claims"]}
-    rows = []
-    for claim in current["claims"]:
-        old = before.get(claim["claim_id"])
-        rows.append(
-            {
-                "Claim": claim_label(claim),
-                "Before": status_label(old) if old else "—",
-                "After": status_label(claim),
-                "Resolution": (claim.get("resolution") or {}).get("action", "—"),
-            }
-        )
-    return pd.DataFrame(rows, columns=["Claim", "Before", "After", "Resolution"])
+def html_table(headers: list[str], rows: list[list[str]]) -> str:
+    head = "".join(f"<th>{_esc(h)}</th>" for h in headers)
+    body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)
+    return f'<table class="audit-table"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
 
 
 def _dispatch(ledger: dict[str, Any]) -> None:
@@ -254,10 +269,9 @@ forced_fixture = str(get_secret("DEMO_MODE", "")).strip().lower() in {"fixture",
 counts = count_by_status(ledger)
 word_total = word_count(ledger)
 send_enabled, gate_reason = evaluate_send_gate(ledger, ledger.get("sources", []))
-is_fixture = meta.get("mode") == "fixture"
 
 # ------------------------------------------------------------------ header
-st.markdown('<div class="brand">LedgerMail</div>', unsafe_allow_html=True)
+st.markdown('<div class="wordmark">LedgerMail</div>', unsafe_allow_html=True)
 st.markdown(
     '<div class="tagline">AI drafts the email. You audit the claims. '
     "Nothing unsourced leaves the building.</div>",
@@ -276,8 +290,9 @@ st.markdown(
 
 st.markdown(
     '<div class="status-strip">'
-    f'{len(ledger["draft_sentences"])} sentences · {word_total} words · '
-    f'{counts["red"]} blocked · {"Send locked" if not send_enabled else "Send ready"}'
+    f'<span>{len(ledger["draft_sentences"])} sentences · {word_total} words</span>'
+    f'<span class="pill {"blocked" if counts["red"] else "verified"}">{counts["red"]} blocked</span>'
+    f'<span>{"Send locked" if not send_enabled else "Send ready"}</span>'
     "</div>",
     unsafe_allow_html=True,
 )
@@ -302,41 +317,44 @@ with st.sidebar:
 
     with st.expander("Run details"):
         st.caption(f"Active mode: {meta.get('mode', 'unknown')}")
-        st.caption(f"Model: {meta.get('model', 'none' if is_fixture else 'unknown')}")
+        st.caption(f"Model: {meta.get('model', 'none')}")
         st.caption(f"Calls: {meta.get('calls', 0)}")
         st.caption(f"Est. tokens: {meta.get('estimated_tokens', 0)}")
         st.caption(f"Fallback events: {len(meta.get('fallback_events', []))}")
         if st.session_state.get("banner"):
             st.caption(f"Run note: {st.session_state.banner}")
 
-    st.caption(
-        "Synthetic demo data. Live run ~2.3 s (measured); manual baseline and review "
-        "are estimates documented in TIME_SAVED.md."
-    )
-
 # ------------------------------------------------------------------ split view
 left, right = st.columns([1, 1], gap="large")
 
 with left:
     st.subheader("Draft composer")
-    draft_editor = st.data_editor(
-        _draft_frame(ledger),
-        key="draft_editor",
-        use_container_width=True,
-        hide_index=True,
-        height=260,
-        column_config={
-            "#": st.column_config.NumberColumn("#", width=45, disabled=True),
-            "Sentence": st.column_config.TextColumn("Sentence", width=500),
-            "Drop": st.column_config.CheckboxColumn("Drop", width=60, disabled=True),
-        },
-    )
+    for sentence in sorted(ledger["draft_sentences"], key=lambda s: s["sentence_id"]):
+        sid = sentence["sentence_id"]
+        st.markdown('<div class="row-card">', unsafe_allow_html=True)
+        col_no, col_text, col_drop = st.columns([0.45, 5.2, 0.9])
+        with col_no:
+            st.markdown(f'<div class="rownum">{sid}</div>', unsafe_allow_html=True)
+        with col_text:
+            st.text_input(
+                f"Sentence {sid}",
+                value=sentence["text"],
+                key=f"draft_{sid}",
+                label_visibility="collapsed",
+            )
+        with col_drop:
+            st.checkbox(
+                "Drop",
+                value=bool(sentence.get("deleted")),
+                key=f"drop_{sid}",
+                disabled=True,
+                label_visibility="collapsed",
+            )
+        st.markdown("</div>", unsafe_allow_html=True)
+
     if st.button("Save draft edits"):
-        for _, row in draft_editor.iterrows():
-            target = int(row["#"])
-            for sentence in st.session_state.ledger["draft_sentences"]:
-                if sentence["sentence_id"] == target:
-                    sentence["text"] = str(row["Sentence"])
+        for sentence in st.session_state.ledger["draft_sentences"]:
+            sentence["text"] = str(st.session_state[f"draft_{sentence['sentence_id']}"])
         st.rerun()
     st.caption("Editing text does not change claim verdicts; re-audit affected sentences.")
 
@@ -344,33 +362,45 @@ with right:
     st.subheader("Claim ledger")
     claim_order = [claim["claim_id"] for claim in ledger["claims"]]
     st.session_state.claim_order = claim_order
-    claim_editor = st.data_editor(
-        _ledger_frame(ledger),
-        key="claim_editor",
-        use_container_width=True,
-        hide_index=True,
-        height=300,
-        column_config={
-            "Status": st.column_config.TextColumn("Status", width=105, disabled=True),
-            "Claim": st.column_config.TextColumn("Claim", width=140, disabled=True),
-            "Source": st.column_config.TextColumn("Source", width=85, disabled=True),
-            "Action": st.column_config.SelectboxColumn(
-                "Action",
-                width=145,
-                options=["—", "Delete sentence", "Soften to question", "Mark verified", "Attach source"],
-            ),
-            "Note": st.column_config.TextColumn("Note", width=100),
-        },
-    )
+    for index, claim in enumerate(ledger["claims"]):
+        st.markdown('<div class="row-card">', unsafe_allow_html=True)
+        c_status, c_claim, c_source, c_action, c_note = st.columns([1.0, 1.4, 0.95, 1.55, 1.3])
+        with c_status:
+            st.markdown(pill(claim), unsafe_allow_html=True)
+        with c_claim:
+            st.markdown(
+                f'<div class="claim-name">{_esc(claim_label(claim))}</div>',
+                unsafe_allow_html=True,
+            )
+        with c_source:
+            st.markdown(
+                f'<span class="chip">{_esc(source_label(claim))}</span>',
+                unsafe_allow_html=True,
+            )
+        with c_action:
+            st.selectbox(
+                f"Action for {claim['claim_id']}",
+                ACTION_OPTIONS,
+                key=f"act_{index}",
+                label_visibility="collapsed",
+            )
+        with c_note:
+            st.text_input(
+                f"Note for {claim['claim_id']}",
+                value=(claim.get("resolution") or {}).get("note", "") or "",
+                key=f"note_{index}",
+                label_visibility="collapsed",
+                placeholder="Note",
+            )
+        st.markdown("</div>", unsafe_allow_html=True)
 
     if st.button("Apply claim actions"):
         applied = 0
-        for index, row in claim_editor.iterrows():
-            action = str(row["Action"])
+        for index, claim_id in enumerate(claim_order):
+            action = str(st.session_state[f"act_{index}"])
             if action == "—":
                 continue
-            claim_id = claim_order[index]
-            note = str(row["Note"] or "").strip()
+            note = str(st.session_state[f"note_{index}"] or "").strip()
             kwargs: dict[str, str] = {}
             if action == "Mark verified" and not note:
                 st.error(f"{claim_label(ledger['claims'][index])}: a note is required to verify.")
@@ -395,34 +425,40 @@ with right:
             except ValueError as exc:
                 st.error(f"{claim_label(ledger['claims'][index])}: {exc}")
         if applied:
+            _clear_widget_state(("act_", "note_"))
             st.rerun()
 
     with st.expander("Evidence", expanded=True):
         for source in ledger.get("sources", []):
-            text = str(source.get("text", ""))
             st.markdown(
                 '<div class="source-card">'
-                f'<strong>{_esc(source.get("title", source.get("source_id", "Source")))}</strong> — '
-                f"{_esc(text[:240])}"
+                f'<div class="source-title">{_esc(source.get("title", source.get("source_id", "Source")))} '
+                f'<span class="chip">{_esc(source.get("source_type", "source"))}</span></div>'
+                f'<div class="source-text">{_esc(str(source.get("text", ""))[:260])}</div>'
+                f'<div class="source-text">{_esc(source.get("url", ""))}</div>'
                 "</div>",
                 unsafe_allow_html=True,
             )
-        blocked = [c for c in ledger["claims"] if c.get("status") == "red" and not c.get("deleted")]
-        for claim in blocked:
-            draft_line = ""
+        for claim in ledger["claims"]:
+            if claim.get("status") != "red" or claim.get("deleted"):
+                continue
             sentence = next(
                 (s for s in ledger["draft_sentences"] if s["sentence_id"] == claim["sentence_id"]),
                 {},
             )
-            draft_line = str(sentence.get("text", ""))
-            st.markdown(
-                '<div class="source-card">'
-                f'<strong>{_esc(claim_label(claim))}</strong>: draft says '
-                f"'{_esc(draft_line)}'; cited source says "
-                f"'{_esc(claim.get('source_span', 'no span'))}'."
-                "</div>",
-                unsafe_allow_html=True,
-            )
+            draft_col, source_col = st.columns(2)
+            with draft_col:
+                st.markdown(
+                    '<div class="source-card"><div class="source-title">Draft says</div>'
+                    f'<div class="conflict">{_esc(sentence.get("text", ""))}</div></div>',
+                    unsafe_allow_html=True,
+                )
+            with source_col:
+                st.markdown(
+                    '<div class="source-card"><div class="source-title">Source says</div>'
+                    f'<div class="conflict">{_esc(claim.get("source_span", "no span"))}</div></div>',
+                    unsafe_allow_html=True,
+                )
 
 # ------------------------------------------------------------------ dispatch
 ledger = st.session_state.ledger
@@ -441,17 +477,43 @@ if st.session_state.get("sent"):
     st.caption("Last dispatch: outbox.jsonl and evidence-pack.json in the project folder.")
 
 # ------------------------------------------------------------------ proof panels
-with st.expander("Audit trail"):
-    trail = _audit_frame(ledger)
-    st.data_editor(trail, use_container_width=True, hide_index=True, disabled=True)
-
 with st.expander("Before / after"):
-    st.data_editor(
-        _before_after_frame(st.session_state.initial_ledger, ledger),
-        use_container_width=True,
-        hide_index=True,
-        disabled=True,
+    labels = {claim["claim_id"]: claim_label(claim) for claim in ledger["claims"]}
+    before = {claim["claim_id"]: claim for claim in st.session_state.initial_ledger["claims"]}
+    rows = [
+        [
+            _esc(labels.get(claim["claim_id"], "Claim")),
+            pill(before[claim["claim_id"]]) if claim["claim_id"] in before else "—",
+            pill(claim),
+            _esc((claim.get("resolution") or {}).get("action", "—")),
+        ]
+        for claim in ledger["claims"]
+    ]
+    st.markdown(
+        html_table(["Claim", "Before", "After", "Resolution"], rows),
+        unsafe_allow_html=True,
     )
+
+with st.expander("Audit trail"):
+    rows = [
+        [
+            _esc(entry.get("ts", "")),
+            _esc(entry.get("actor", "")),
+            _esc(entry.get("action", "")),
+            _esc(labels.get(entry.get("claim_id"), entry.get("claim_id", ""))),
+            _esc(entry.get("before", "")),
+            _esc(entry.get("after", "")),
+            _esc(entry.get("note", "")),
+        ]
+        for entry in ledger.get("audit_trail", [])
+    ]
+    if rows:
+        st.markdown(
+            html_table(["When", "Actor", "Action", "Claim", "Before", "After", "Note"], rows),
+            unsafe_allow_html=True,
+        )
+    else:
+        st.caption("No human actions recorded yet.")
 
 with st.expander("Final email"):
     body = _esc(draft_text(ledger)).replace("\n", "<br>")
@@ -466,18 +528,11 @@ with c1:
         unsafe_allow_html=True,
     )
 with c2:
-    if is_fixture:
-        st.markdown(
-            '<div class="metric-card"><div class="metric-label">Demo replay</div>'
-            '<div class="metric-value">&lt;1 ms</div><div class="metric-note">measured</div></div>',
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            '<div class="metric-card"><div class="metric-label">Agent live run</div>'
-            '<div class="metric-value">~2.3 s</div><div class="metric-note">measured</div></div>',
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        '<div class="metric-card"><div class="metric-label">Demo replay</div>'
+        '<div class="metric-value">&lt;1 ms</div><div class="metric-note">measured</div></div>',
+        unsafe_allow_html=True,
+    )
 with c3:
     st.markdown(
         '<div class="metric-card"><div class="metric-label">Human review</div>'

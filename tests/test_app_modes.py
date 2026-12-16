@@ -13,13 +13,17 @@ def _run():
     return AppTest.from_file(APP, default_timeout=60).run()
 
 
+def _pipeline(at):
+    return next(selectbox for selectbox in at.selectbox if selectbox.label == "Pipeline")
+
+
 def test_first_load_is_demo_even_with_key(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "placeholder-not-a-real-key")
     at = _run()
 
     assert len(at.exception) == 0
     assert at.session_state["ledger"]["meta"]["mode"] == "fixture"
-    assert at.selectbox[0].value == "Demo workspace (Northstar)"
+    assert _pipeline(at).value == "Demo workspace (Northstar)"
 
 
 def test_demo_mode_forces_fixture(monkeypatch):
@@ -28,20 +32,20 @@ def test_demo_mode_forces_fixture(monkeypatch):
     at = _run()
 
     assert at.session_state["ledger"]["meta"]["mode"] == "fixture"
-    assert at.selectbox[0].disabled is True
+    assert _pipeline(at).disabled is True
 
 
 def test_live_option_is_still_selectable():
     at = _run()
-    options = at.selectbox[0].options
+    options = _pipeline(at).options
 
     assert "Demo workspace (Northstar)" in options
     assert "Auto (live if key)" in options
     live = next(option for option in options if option.startswith("Live analysis — Groq"))
 
-    at.selectbox[0].set_value(live)
+    _pipeline(at).set_value(live)
     at = at.run()
-    assert at.selectbox[0].value == live
+    assert _pipeline(at).value == live
 
 
 def test_send_blocked_then_unlocks_and_dispatches():

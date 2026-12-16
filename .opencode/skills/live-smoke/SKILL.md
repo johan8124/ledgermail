@@ -17,7 +17,7 @@ Do not fabricate a live result. Do not print the key value.
 
 1. Import `run_agent` and call `run_pipeline(load_fixture_payload()["lead"], mode="live")`.
 2. Assert:
-   - `meta["mode"] == "live"` and badge names `groq/llama-3.3-70b-versatile`.
+   - `meta["mode"] == "live"` and badge names the configured `GROQ_MODEL` (default `groq/openai/gpt-oss-120b`).
    - `meta["calls"] > 0`, `meta["estimated_tokens"] > 0`.
    - Draft word count <= 140 and every non-deleted sentence has a claim.
    - The three seeded defects appear: `c2` red contradicted, `c4` red inferred, `c5` amber unsourced.

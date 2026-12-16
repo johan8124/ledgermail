@@ -4,11 +4,12 @@
 
 | Component / model | Provider | Role | Plan | Est. calls / run | Est. tokens / run |
 |---|---|---|---|---:|---:|
-| `llama-3.3-70b-versatile` | Groq | Researcher, Scorer, Writer; may propose entailment (final check is local) | Free tier | 3 | ~8,500 ESTIMATED |
-| `gemini-2.0-flash` | Google | Optional adapter when only `GEMINI_API_KEY` is set | Free tier | 3 (optional path) | ~8,500 ESTIMATED |
+| `openai/gpt-oss-120b` (configured by `GROQ_MODEL`) | Groq | Researcher, Scorer, Writer; may propose entailment (final check is local) | Free tier | 1 (direct adapter) / 3 (CrewAI) | 1,085 / 1,267 / 1,091 MEASURED across 3 runs |
+| `openai/gpt-oss-20b` | Groq | Fallback on 404 / `model_not_found` from the configured model | Free tier | 1 (only on fallback) | provider-reported MEASURED when used |
+| `gemini-2.0-flash` | Google | Optional adapter when only `GEMINI_API_KEY` is set | Free tier | 3 (optional path) | ESTIMATED |
 | Deterministic `claim_ledger.entailment_checker` | Local (no provider) | Entailment helper for fixture mode and human "attach source" | Free / local | 0 (fixture) | 0 |
 | CrewAI | Library (not a model) | Orchestration of Researcher -> Scorer -> Writer | Open source | n/a | n/a |
-| Direct Groq chat-completions adapter | Groq | Contingency live transport when CrewAI is absent; same free model | Free tier | 1 | provider-reported tokens (MEASURED when reachable) |
+| Direct Groq chat-completions adapter | Groq | Live transport when CrewAI is absent; sends `User-Agent: LedgerMail/1.0` | Free tier | 1-2 | provider-reported usage MEASURED |
 | Streamlit | Library (not a model) | UI and `st.data_editor` ledger | Open source | n/a | n/a |
 | Fixture replay | Local | All roles when no key or on any error | Free / local | 0 | 0 |
 | OpenCode `opencode/hy4-flash-free` | AI coding assistant | Used during development to author source, tests and docs | Development tool, not runtime | n/a | n/a |
@@ -24,12 +25,16 @@ Community Cloud. Key values are never printed or logged.
 
 ## Measurement status
 
-Call/token figures without a provider response are **ESTIMATED** from character
-counts (`len(text) // 4`); the direct adapter records provider-reported usage when
-the API answers. The live path remains **NOT VERIFIED**: a key is configured, but the
-Groq endpoint returned HTTP 403 / Cloudflare error 1010 from this environment, so
-no live response was obtained. `/live-smoke` is the exact verification procedure.
-Fixture replay needs no network and makes zero model calls.
+The live path is **VERIFIED** with Groq `openai/gpt-oss-120b` via the direct adapter:
+three successful runs, 1 call each, provider-reported tokens 1,085 / 1,267 / 1,091,
+median wall clock 2.30 s. The model is configurable through `GROQ_MODEL` (default
+`openai/gpt-oss-120b`); if it returns 404/`model_not_found`, the adapter retries
+once with `openai/gpt-oss-20b` before falling back to fixtures with a visible banner
+and an audit entry. Reasoning-model output is read only from `message.content`; an
+empty content triggers one retry with higher `max_tokens`. Every Groq request sends
+`User-Agent: LedgerMail/1.0`. Groq retired `llama-3.3-70b-versatile` on 2026-08-16;
+`gpt-oss-120b` is its replacement. Figures without a provider response remain
+**ESTIMATED**; fixture replay needs no network and makes zero model calls.
 
 ## Human authority
 

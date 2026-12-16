@@ -51,5 +51,12 @@ def get_secret(name: str, default: str = "") -> str:
     return str(value).strip() if value else default
 
 
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
+
+
+def groq_model() -> str:
+    return get_secret("GROQ_MODEL", DEFAULT_GROQ_MODEL)
+
+
 def has_live_key() -> bool:
     return bool(get_secret("GROQ_API_KEY") or get_secret("GEMINI_API_KEY"))

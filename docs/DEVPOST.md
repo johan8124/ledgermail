@@ -46,18 +46,20 @@ evidence pack. Diagram: `docs/ARCHITECTURE.md`.
 
 ## AI disclosure
 
-Groq Llama 3.3 70B (free tier) via CrewAI for Researcher, Scorer and Writer; optional
-Gemini Flash (free tier) adapter; deterministic local entailment helper. CrewAI is
-orchestration, not a model. Streamlit is the UI. OpenCode with `opencode/hy4-flash-free`
-was the AI coding assistant used to build this project. No paid credits or paid API
-plans are used at runtime. Calls/tokens per run are ESTIMATED in
-`docs/AI_DISCLOSURE.md`.
+Groq `openai/gpt-oss-120b` (free tier, configured by `GROQ_MODEL`) for Researcher,
+Scorer and Writer; optional Gemini Flash (free tier) adapter; deterministic local
+entailment helper. Groq retired Llama 3.3 70B on 2026-08-16; gpt-oss-120b is its
+replacement. CrewAI is orchestration, not a model. Streamlit is the UI. OpenCode with
+`opencode/hy4-flash-free` was the AI coding assistant used to build this project.
+No paid credits or paid API plans are used at runtime. Verified live calls/tokens are
+in `docs/AI_DISCLOSURE.md`.
 
 ## Time saved
 
-Automated fixture pipeline: **MEASURED** median 0.000993 s across 3 runs (pure Python,
-excludes rendering and model latency). Manual baseline ~22 min and human review ~90 s
-are **ESTIMATED**; ~80% reduction is an **ESTIMATED target, measured protocol pending**.
+Fixture replay: **MEASURED** median 0.000993 s across 3 runs (pure Python). Live Groq
+`openai/gpt-oss-120b`: **MEASURED** median 2.30 s across 3 runs, 1 call each, 1,085 /
+1,267 / 1,091 provider-reported tokens. Manual baseline ~22 min and human review ~90 s
+are **ESTIMATED**; ≥80% reduction is an **ESTIMATED target, measured protocol pending**.
 See `docs/TIME_SAVED.md`.
 
 ## Human judgment
@@ -95,8 +97,8 @@ Solution: One inbound lead becomes a personalized <=140-word draft plus a Claim 
 mapping every sentence to a source span. Red claims (contradictions/inferences) block
 Send; amber claims (unsourced) are visible but non-blocking.
 
-How it works: CrewAI Researcher/Scorer/Writer on free-tier Groq Llama 3.3 (optional
-Gemini Flash) -> Claim Ledger -> human resolution (delete/soften/attach/verify) ->
+How it works: CrewAI Researcher/Scorer/Writer on free-tier Groq openai/gpt-oss-120b
+(optional Gemini Flash) -> Claim Ledger -> human resolution (delete/soften/attach/verify) ->
 fail-closed gate (red == 0 AND all sentences mapped) -> simulated Send writing
 outbox.jsonl + evidence-pack.json. Default fixture replay needs no key.
 
@@ -111,14 +113,15 @@ recorded audit note.
 Architecture: lead fixture -> enrichment sources -> agents -> Claim Ledger -> human
 gate -> simulated dispatch -> outbox + evidence pack.
 
-AI disclosure: Groq Llama 3.3 70B free tier (Researcher/Scorer/Writer, ~8,500 ESTIMATED
-tokens/run), optional Gemini Flash free tier, local deterministic entailment helper.
+AI disclosure: Groq openai/gpt-oss-120b free tier (Researcher/Scorer/Writer, 1 call,
+1,085/1,267/1,091 MEASURED tokens across 3 runs), optional Gemini Flash free tier,
+local deterministic entailment helper. Groq retired Llama 3.3 70B on 2026-08-16.
 CrewAI = orchestration, Streamlit = UI. OpenCode (opencode/hy4-flash-free) was the AI
 coding assistant. No paid plans at runtime.
 
-Time saved: Fixture replay MEASURED median 0.000993 s over 3 runs (not live runtime).
-Manual ~22 min and review ~90 s ESTIMATED. >=80% reduction is an ESTIMATED target;
-measured protocol pending.
+Time saved: Fixture replay MEASURED median 0.000993 s; live Groq MEASURED median 2.30 s
+over 3 runs. Manual ~22 min and review ~90 s ESTIMATED. >=80% reduction is an ESTIMATED
+target; measured protocol pending.
 
 Human judgment & responsible AI: Synthetic data only, no PII, no scraping, no real email.
 Entailment checker can be wrong; thin-data leads stay thin; quota exhaustion falls back

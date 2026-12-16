@@ -7,21 +7,21 @@ from __future__ import annotations
 
 from typing import Any
 
-from config import get_secret
+from config import get_secret, groq_model
 
 
 def model_string() -> str:
     """Free-tier model string used by CrewAI via LiteLLM."""
     if get_secret("GROQ_API_KEY"):
-        return "groq/llama-3.3-70b-versatile"
+        return f"groq/{groq_model()}"
     if get_secret("GEMINI_API_KEY"):
         return "gemini/gemini-2.0-flash"
-    return "groq/llama-3.3-70b-versatile"  # default; live mode still requires a key
+    return f"groq/{groq_model()}"  # default; live mode still requires a key
 
 
 def model_badge() -> str:
     if get_secret("GROQ_API_KEY"):
-        return "Live: groq/llama-3.3-70b-versatile"
+        return f"Live: groq/{groq_model()}"
     if get_secret("GEMINI_API_KEY"):
         return "Live: gemini/gemini-2.0-flash"
     return "Fixture replay (no key)"

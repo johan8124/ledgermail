@@ -12,14 +12,15 @@
 |---|---|---|---|
 | Manual first-touch prep baseline | ESTIMATED | ~22 min | target; no human stopwatch timings supplied |
 | Fixture replay (not live model runtime) | MEASURED | median **0.000993 s** | 3 runs: 0.001364 s, 0.000993 s, 0.000834 s; `time.perf_counter()` around `run_pipeline({}, "fixture")`; zero model calls |
-| Live agent wall-clock runtime | NOT MEASURED | — | `/live-smoke` attempted with a configured key; Groq returned HTTP 403 / Cloudflare 1010, so no live response was obtained |
+| Live agent wall-clock runtime | MEASURED | median **2.30 s** | 3 live runs: 4.99 s, 1.99 s, 2.30 s; Groq `openai/gpt-oss-120b`, 1 call each, provider-reported tokens 1,085 / 1,267 / 1,091 |
 | Streamlit render + human reading | NOT MEASURED | — | UI timing not instrumented |
 | Human Claim Ledger review | ESTIMATED | ~90 s | not timed with a human reviewer |
 | Reduction vs baseline | ESTIMATED TARGET | >=80% target | **Not claimed as measured.** Formula cannot be evaluated until baseline and review are measured; live runtime also unknown |
 
-The only measured number above covers the pure fixture-data pipeline. It excludes
-Streamlit rendering, live model latency and human review, so it must not be used
-alone to claim an end-to-end speedup.
+The fixture figure covers only the pure fixture pipeline. The live figure includes
+Groq model latency but excludes Streamlit rendering and human review. Neither can be
+used alone to claim an end-to-end speedup; the manual baseline and review times are
+still ESTIMATED.
 
 ## Manual baseline protocol (to produce MEASURED baseline)
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,13 +13,18 @@ from typing import Any
 
 from agents import model_badge, model_string
 from claim_ledger import make_audit_record
-from config import get_secret
+from config import get_secret, groq_model
 from models import word_count
 
 ROOT = Path(__file__).resolve().parent
 FIXTURES = ROOT / "data" / "fixtures.json"
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_MODEL = "llama-3.3-70b-versatile"
+FALLBACK_GROQ_MODEL = "openai/gpt-oss-20b"
+USER_AGENT = "LedgerMail/1.0"
+
+
+class _ModelNotFound(Exception):
+    pass
 
 
 def load_fixture_payload() -> dict[str, Any]:
@@ -68,6 +74,7 @@ def _finalize_live_ledger(
     calls: int,
     tokens: int,
     transport: str,
+    model: str,
 ) -> dict[str, Any]:
     for claim in ledger["claims"]:
         claim.setdefault("source_id", None)
@@ -86,8 +93,8 @@ def _finalize_live_ledger(
             "lead_id": lead.get("lead_id", "lead-001"),
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "mode": "live",
-            "model_badge": f"Live: groq/{GROQ_MODEL}",
-            "model": f"groq/{GROQ_MODEL}",
+            "model_badge": f"Live: groq/{model}",
+            "model": f"groq/{model}",
             "calls": calls,
             "estimated_tokens": tokens,
             "transport": transport,
@@ -99,6 +106,36 @@ def _finalize_live_ledger(
     ledger["sources"] = copy.deepcopy(sources)
     ledger["expected_gate_states"] = {}
     return ledger
+
+
+def _post_groq(payload: dict[str, Any], key: str) -> dict[str, Any]:
+    request = urllib.request.Request(
+        GROQ_URL,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+            "User-Agent": USER_AGENT,
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode(errors="ignore")
+        if exc.code == 404 or "model_not_found" in raw.lower():
+            raise _ModelNotFound(payload["model"]) from exc
+        raise RuntimeError(f"Groq request failed: HTTP {exc.code}") from exc
+    except Exception as exc:
+        raise RuntimeError(f"Groq request failed: {type(exc).__name__}") from exc
+
+
+def _message_content(data: dict[str, Any]) -> str:
+    # Reasoning models may return text in a separate `reasoning` field. It is not
+    # the deliverable; only `content` is used as the draft/ledger output.
+    message = data["choices"][0]["message"]
+    return str(message.get("content") or "").strip()
 
 
 def _direct_groq_ledger(
@@ -118,36 +155,63 @@ def _direct_groq_ledger(
         f"Return ONLY JSON shaped like this:\n{LEDGER_SCHEMA}"
     )
     user = json.dumps({"lead": lead, "sources": sources}, ensure_ascii=False)
-    body = json.dumps(
-        {
-            "model": GROQ_MODEL,
+    configured = groq_model()
+    candidates = [configured]
+    if configured != FALLBACK_GROQ_MODEL:
+        candidates.append(FALLBACK_GROQ_MODEL)
+
+    calls = 0
+    data: dict[str, Any] | None = None
+    used_model = configured
+    payload: dict[str, Any] = {}
+    for model in candidates:
+        payload = {
+            "model": model,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
             "temperature": 0,
             "response_format": {"type": "json_object"},
-            "max_tokens": 2000,
+            "max_tokens": 2048,
+            "reasoning_effort": "low",
         }
-    ).encode("utf-8")
-    request = urllib.request.Request(
-        GROQ_URL,
-        data=body,
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=90) as response:
-            data = json.loads(response.read().decode("utf-8"))
-    except Exception as exc:
-        raise RuntimeError(f"Groq request failed: {type(exc).__name__}") from exc
+        try:
+            calls += 1
+            data = _post_groq(payload, key)
+            used_model = model
+            break
+        except _ModelNotFound:
+            continue
+        except RuntimeError as exc:
+            # Some deployments reject `reasoning_effort`; retry without it.
+            if "HTTP 400" in str(exc):
+                payload.pop("reasoning_effort", None)
+                calls += 1
+                data = _post_groq(payload, key)
+                used_model = model
+                break
+            raise
+    if data is None:
+        raise RuntimeError("configured and fallback Groq models unavailable")
 
-    ledger = normalize_writer_output(data["choices"][0]["message"]["content"])
+    content = _message_content(data)
+    if not content:
+        payload["max_tokens"] = 4096
+        calls += 1
+        data = _post_groq(payload, key)
+        content = _message_content(data)
+        if not content:
+            raise RuntimeError("Groq returned empty content twice")
+
+    ledger = normalize_writer_output(content)
     usage = data.get("usage") or {}
     tokens = int(usage.get("prompt_tokens", 0)) + int(usage.get("completion_tokens", 0))
     if not tokens:
         tokens = _estimate_tokens(lead, sources, system)
-    return _finalize_live_ledger(ledger, lead, sources, 1, tokens, "direct-groq")
+    return _finalize_live_ledger(
+        ledger, lead, sources, calls, tokens, "direct-groq", used_model
+    )
 
 
 def _live_ledger(
@@ -172,7 +236,13 @@ def _live_ledger(
     result = crew.kickoff()
     ledger = normalize_writer_output(result)
     return _finalize_live_ledger(
-        ledger, lead, sources, len(tasks), _estimate_tokens(lead, sources, tasks), "crewai"
+        ledger,
+        lead,
+        sources,
+        len(tasks),
+        _estimate_tokens(lead, sources, tasks),
+        "crewai",
+        groq_model(),
     )
 
 

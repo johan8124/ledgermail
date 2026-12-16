@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+import run_agent
 from claim_ledger import audit_record_shape, evaluate_send_gate
 from run_agent import run_pipeline
 from tasks import normalize_writer_output
@@ -86,6 +87,22 @@ def test_index_mismatch_disables_send_with_hard_error():
     assert enabled is False
     assert "hard error" in error
     assert "mismatch" in error
+
+
+def test_both_groq_models_unavailable_falls_back(monkeypatch):
+    def boom(payload, key):
+        raise run_agent._ModelNotFound(payload["model"])
+
+    monkeypatch.setattr("run_agent._post_groq", boom)
+    ledger = run_pipeline(run_agent.load_fixture_payload()["lead"], "live")
+    assert ledger["meta"]["mode"] == "fixture"
+    assert ledger["meta"]["banner"]
+    assert ledger["audit_trail"][0]["action"] == "fallback"
+
+
+def test_reasoning_field_is_never_used_as_draft():
+    data = {"choices": [{"message": {"reasoning": "Series B draft", "content": "final"}}]}
+    assert run_agent._message_content(data) == "final"
 
 
 def test_fixture_mode_never_calls_live(monkeypatch):

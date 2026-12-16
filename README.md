@@ -16,8 +16,9 @@ streamlit run app.py
 ```
 
 No key needed: fixture replay is the default. For the optional live free-tier path:
-`GROQ_API_KEY=... streamlit run app.py`. `DEMO_MODE=fixture` forces replay even with
-a key. One-click path: open app -> Click **Re-run agent** -> Claim Ledger -> delete
+`GROQ_API_KEY=... streamlit run app.py`; model is configurable via `GROQ_MODEL`
+(default `openai/gpt-oss-120b`). `DEMO_MODE=fixture` forces replay even with a key.
+One-click path: open app -> Click **Re-run agent** -> Claim Ledger -> delete
 the contradicted "Series B" claim -> soften the inference -> **Send**.
 
 Docs: [architecture](docs/ARCHITECTURE.md) · [Devpost copy](docs/DEVPOST.md) ·
@@ -89,7 +90,7 @@ No key is needed. Fixture replay is the default and is deterministic.
 | Mode | How | Behavior |
 |---|---|---|
 | `fixture` (default without keys) | no env vars, or `DEMO_MODE=fixture` | Replays `data/fixtures.json`; badge "Fixture replay (no key)" |
-| `auto` | set `GROQ_API_KEY` or `GEMINI_API_KEY` | Runs CrewAI on the free tier; on any error falls back with a visible banner |
+| `auto` | set `GROQ_API_KEY` or `GEMINI_API_KEY` | Runs the free-tier live path (CrewAI, or direct Groq adapter when absent); on any error falls back with a visible banner |
 | `live` | UI selector "live (requires key)" | Forces live; still falls back safely on error |
 
 Copy `.env.example` to `.env` and fill a free key to try live mode. Never commit `.env`.

@@ -12,6 +12,7 @@ environment. The steps below are prepared, not executed.
 5. Advanced settings -> Secrets -> optionally add:
    ```toml
    GROQ_API_KEY = "gsk_..."
+   GROQ_MODEL = "openai/gpt-oss-120b"
    DEMO_MODE = "auto"
    ```
    Template: `.streamlit/secrets.toml.example`. Never commit the real `secrets.toml`.

@@ -103,6 +103,20 @@ def test_attach_source_entailed_turns_green():
     assert claim["source_id"] == "crm_notes"
 
 
+def test_attach_source_unknown_source_id_fails_closed():
+    result = apply_action(
+        base_ledger(),
+        "c1",
+        "attach_source",
+        source_id="BOGUS_SOURCE",
+        source_span="anything at all",
+        sources=SOURCES,
+    )
+    claim = result["claims"][0]
+    assert claim["status"] == "red"
+    assert claim["reason"] == "source_attached"
+
+
 def test_attach_source_unsupported_span_stays_red():
     result = apply_action(
         base_ledger(),

@@ -229,7 +229,7 @@ def apply_action(
             raise ValueError("attach_source requires source_id and source_span")
         claim["source_id"] = source_id
         claim["source_span"] = source_span
-        source_text = source_map(sources).get(source_id, source_span)
+        source_text = source_map(sources).get(source_id, source_span if not sources else "")
         supported = entailment_checker(claim["claim_text"], source_span, source_text)
         claim["status"] = "green" if supported else "red"
         claim["reason"] = "source_attached"

@@ -7,7 +7,7 @@ description: Produce the final submission checklist with blockers listed first.
 1. Invoke the `submission-audit` skill; do not modify files during the audit.
 2. Print a PASS/MISSING/NOT VERIFIED table for every artifact.
 3. Print `BLOCKERS FIRST`:
-   - Team eligibility: solo accepted per user-confirmed Devpost rules; never fabricate members.
+   - Team eligibility: official rules require 2–4 enrolled higher-ed students unless organizer confirms otherwise in writing; never fabricate members.
    - Live Groq path verified? (only if actually run with a free key).
    - Deployment verified? (public Streamlit URL).
    - Demo video <=3:00 recorded and uploaded?

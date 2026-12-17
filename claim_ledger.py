@@ -115,6 +115,16 @@ def _normalize(value: str) -> str:
     return " ".join(str(value).lower().split())
 
 
+def _protected_tokens(claim_text: str) -> set[str]:
+    """Numbers, currencies and capitalized/acronym entities that must be grounded."""
+    text = str(claim_text)
+    numbers = re.findall(r"\b\d[\d,]*(?:\.\d+)?\b", text)
+    currencies = re.findall(r"\$\d[\d,]*(?:\.\d+)?[a-z]?\b", text, flags=re.IGNORECASE)
+    entities = re.findall(r"\b[A-Z][A-Za-z0-9]*\b", text)
+    acronyms = re.findall(r"\b[A-Z]{2,}\d*\b", text)
+    return {_normalize(token) for token in numbers + currencies + entities + acronyms if token}
+
+
 def validate_live_ledger(
     ledger: dict[str, Any],
     sources: Mapping[str, Any] | Iterable[Mapping[str, Any]] | None,
@@ -142,7 +152,22 @@ def validate_live_ledger(
             claim["status"] = RED
             claim["reason"] = "unsupported_source_span"
             continue
+        span_text = str(span).strip()
+        span_tokens = {
+            token
+            for token in re.findall(r"[a-z0-9]+", span_text.lower())
+            if token not in _STOPWORDS
+        }
+        if len(span_text) < 12 or len(span_tokens) < 2:
+            claim["status"] = RED
+            claim["reason"] = "unsupported_source_span"
+            continue
         if _normalize(span) not in _normalize(cited):
+            claim["status"] = RED
+            claim["reason"] = "unsupported_source_span"
+            continue
+        normalized_source = _normalize(cited)
+        if any(token not in normalized_source for token in _protected_tokens(claim["claim_text"])):
             claim["status"] = RED
             claim["reason"] = "unsupported_source_span"
     return None
@@ -256,8 +281,7 @@ def _softened_text(claim: dict[str, Any]) -> str:
     provided = claim.get("soften_text")
     if isinstance(provided, str) and provided.strip():
         return provided.strip()
-    topic = str(claim.get("claim_text", "this")).strip().rstrip(" .!?").lower()
-    return f"Can you tell me more about {topic}?"
+    return "Could you share more context on this point?"
 
 
 def apply_action(

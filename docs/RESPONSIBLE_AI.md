@@ -24,9 +24,12 @@
 - Fixture mode is intentionally deterministic. It will replay the same seeded defects
   on every run, including after a human resolves them in a previous session; use
   "Run agent" to reset.
-- Live validation checks that every sentence is mapped and that each green claim cites
-  a known source with a present span (case/whitespace normalized). It does **not** prove
-  semantic entailment; invented or unknown spans are downgraded to red.
+- The default live path is one direct Groq chat completion plus deterministic local
+  checks, not a CrewAI crew (CrewAI is opt-in with `USE_CREWAI=1`). Local validation
+  checks sentence mapping, source-span presence (case/whitespace normalized) and
+  protected tokens (numbers, currencies, capitalized/acronym entities). It is **not**
+  full semantic entailment; invented or unknown spans are downgraded to red, and a
+  human must review every claim before Send.
 - Editing a sentence after it was audited invalidates its claim (`needs_reaudit`, red).
   Soften rewrites the assertion into a real question rather than merely appending a
   question mark. Unsaved edits block applying claim actions.

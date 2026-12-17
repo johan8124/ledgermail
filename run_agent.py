@@ -299,7 +299,7 @@ def run_pipeline(lead: dict[str, Any] | None = None, mode: str = "auto") -> dict
         mode == "live"
         or (
             mode == "auto"
-            and bool(get_secret("GROQ_API_KEY") or get_secret("GEMINI_API_KEY"))
+            and bool(get_secret("GROQ_API_KEY"))
         )
     )
 

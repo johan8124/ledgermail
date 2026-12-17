@@ -41,6 +41,5 @@ exhaustion cannot break the demo.
 A fresh-venv install was **NOT VERIFIED** here (`pip install -r requirements.txt`
 exceeded the wait window). Fixture mode needs only Streamlit and pandas; all live
 imports are lazy, so the offline demo works even when CrewAI cannot be installed.
-The live path uses CrewAI when available and a direct Groq chat-completions adapter
-otherwise. Install CrewAI only for live verification; judges without a key should
-use fixture mode.
+The default live path is a direct Groq chat-completion adapter plus local validation;
+CrewAI is opt-in via `USE_CREWAI=1`. Judges without a key should use fixture mode.

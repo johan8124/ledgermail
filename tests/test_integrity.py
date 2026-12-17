@@ -88,7 +88,7 @@ def test_soften_without_fixture_text_is_non_assertive():
     ledger["claims"][0].pop("soften_text")
     resolved = apply_action(ledger, "c2", "soften")
     text = resolved["draft_sentences"][0]["text"]
-    assert text.startswith("Can you tell me more about ")
+    assert text == "Could you share more context on this point?"
     assert text.endswith("?")
 
 
@@ -109,6 +109,70 @@ def test_live_real_span_stays_green():
     assert validate_live_ledger(ledger, SOURCES) is None
     assert ledger["claims"][0]["status"] == "green"
     assert evaluate_send_gate(ledger, SOURCES)[0] is True
+
+
+def test_live_series_z_citing_series_a_is_red():
+    ledger = base_ledger()
+    ledger["claims"][0]["status"] = "green"
+    ledger["claims"][0]["claim_text"] = "Northstar raised a Series Z"
+    ledger["claims"][0]["source_span"] = "We raised a Series A led by Acme Ventures in 2024."
+    assert validate_live_ledger(ledger, SOURCES) is None
+    assert ledger["claims"][0]["status"] == "red"
+    assert ledger["claims"][0]["reason"] == "unsupported_source_span"
+
+
+def test_live_tiny_span_is_red():
+    ledger = base_ledger()
+    ledger["claims"][0]["status"] = "green"
+    ledger["claims"][0]["source_span"] = "a"
+    assert validate_live_ledger(ledger, SOURCES) is None
+    assert ledger["claims"][0]["status"] == "red"
+
+
+def test_live_unprotected_number_is_red():
+    careers = [
+        {
+            "source_id": "linkedin_profile",
+            "source_type": "careers_page",
+            "title": "Careers",
+            "url": "https://northstar.example/careers",
+            "text": "We are hiring across engineering, product, and customer success. Open roles: 14.",
+        }
+    ]
+    ledger = base_ledger()
+    ledger["claims"][0]["status"] = "green"
+    ledger["claims"][0]["claim_text"] = "Northstar added 500 new hires"
+    ledger["claims"][0]["source_id"] = "linkedin_profile"
+    ledger["claims"][0]["source_span"] = "We are hiring across engineering, product, and customer success."
+    assert validate_live_ledger(ledger, careers) is None
+    assert ledger["claims"][0]["status"] == "red"
+
+
+def test_live_valid_fixture_spans_stay_green():
+    from run_agent import load_fixture_payload
+
+    payload = load_fixture_payload()
+    ledger = {
+        "meta": {},
+        "draft_sentences": payload["draft_sentences"],
+        "claims": [],
+        "audit_trail": [],
+        "timings": payload["timings"],
+    }
+    ledger["claims"] = copy.deepcopy(payload["claims"])
+    assert validate_live_ledger(ledger, payload["sources"]) is None
+    assert all(
+        claim["status"] == "green"
+        for claim in ledger["claims"]
+        if claim["claim_id"] in {"c1", "c3", "c6"}
+    )
+
+
+def test_soften_fallback_is_natural_question():
+    ledger = base_ledger()
+    ledger["claims"][0].pop("soften_text")
+    resolved = apply_action(ledger, "c2", "soften")
+    assert resolved["draft_sentences"][0]["text"] == "Could you share more context on this point?"
 
 
 def test_live_missing_mapping_is_hard_error():

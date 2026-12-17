@@ -48,10 +48,11 @@ founder who fact-checks each one spends ~22 minutes per lead. Neither is accepta
 flowchart LR
     F[data/fixtures.json] --> R[run_agent.run_pipeline]
     R -->|no key| X[Fixture replay]
-    R -->|free Groq/Gemini| C[CrewAI: Researcher -> Scorer -> Writer]
+    R -->|key present| C[Direct Groq chat completion<br/>draft + Claim Ledger JSON]
     C --> N[normalize_writer_output]
     N -->|error| X
-    N --> L[Claim Ledger]
+    N --> V[Local validation: sentence mapping, span presence, protected tokens]
+    V --> L[Claim Ledger]
     X --> L
     L --> U[app.py split view: Draft Composer | Claim Ledger]
     U --> H[Human resolution: delete / soften / attach / verify]
@@ -60,6 +61,9 @@ flowchart LR
     G -->|open| D[outbox.jsonl + evidence-pack.json]
 ```
 
+CrewAI agent/task definitions exist but are opt-in with `USE_CREWAI=1`; the default live
+path is a single direct Groq call plus deterministic local checks, not an agent crew.
+
 Full diagram and failure behavior: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Files
@@ -67,8 +71,8 @@ Full diagram and failure behavior: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md
 | File | Purpose |
 |---|---|
 | `app.py` | Streamlit split view with row cards for draft/claims, in-flow quick + full dispatch, proof panels |
-| `agents.py` | CrewAI `Researcher`, `Scorer`, `Writer` |
-| `tasks.py` | CrewAI tasks and Claim Ledger JSON normalization |
+| `agents.py` | Optional CrewAI `Researcher`, `Scorer`, `Writer` definitions (`USE_CREWAI=1`) |
+| `tasks.py` | Optional CrewAI tasks and shared Claim Ledger JSON normalization |
 | `run_agent.py` | `run_pipeline(lead, mode="auto")`; live-first, fixture-fallback |
 | `claim_ledger.py` | Validation, entailment, resolution actions, audit trail, send gate |
 | `models.py` | Ledger constants, typed shapes, counters |
@@ -92,7 +96,7 @@ No key is needed. Fixture replay is the default and is deterministic.
 | Mode | How | Behavior |
 |---|---|---|
 | `fixture` (default without keys) | no env vars, or `DEMO_MODE=fixture` | Opens the Demo workspace (Northstar) from `data/fixtures.json` |
-| `auto` | set `GROQ_API_KEY` or `GEMINI_API_KEY` | Runs the free-tier direct Groq adapter by default; set `USE_CREWAI=1` only for the optional CrewAI path. Local validation downgrades unsupported green spans and enforces sentence mapping; any error falls back to fixtures with a visible banner |
+| `auto` | set `GROQ_API_KEY` | Runs the free-tier direct Groq adapter by default; set `USE_CREWAI=1` only for the optional CrewAI path. Local validation downgrades unsupported green spans and enforces sentence mapping; any error falls back to fixtures with a visible banner |
 | `live` | UI selector "live (requires key)" | Forces live; still falls back safely on error |
 
 The first load always opens the **Demo workspace (Northstar)** with 2 blocked and 1 review
@@ -150,7 +154,8 @@ this on screen.
 
 ## Eligibility note
 
-Solo participation is accepted for this submission per user-confirmed Devpost rules.
+Participants must follow the official hackathon rules: teams of 2–4 enrolled
+higher-education students unless the organizer confirms otherwise in writing.
 This repository does not assert or fabricate any team roster.
 
 ## Docs

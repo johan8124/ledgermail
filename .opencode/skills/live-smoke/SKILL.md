@@ -1,6 +1,6 @@
 ---
 name: live-smoke
-description: Verify the Groq free-tier CrewAI live path end to end; stop honestly if no key is configured.
+description: Verify the default direct Groq free-tier live path end to end; stop honestly if no key is configured.
 ---
 
 # Live Smoke Test

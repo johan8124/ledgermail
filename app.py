@@ -13,7 +13,7 @@ import streamlit as st
 
 from claim_ledger import apply_action, evaluate_send_gate, invalidate_edited_sentences
 from config import get_secret, groq_model
-from models import audited_text, count_by_status, draft_text, label_for_claim, word_count
+from models import count_by_status, draft_text, label_for_claim, word_count
 from run_agent import load_fixture_payload, run_pipeline
 
 ROOT = Path(__file__).resolve().parent
@@ -403,7 +403,7 @@ with left:
             with col_text:
                 st.text_area(
                     f"Sentence {sid}",
-                    value=audited_text(sentence),
+                    value=sentence["text"],
                     key=_draft_key(sid),
                     height=70,
                     label_visibility="collapsed",
@@ -422,7 +422,8 @@ with left:
         for sentence in updated["draft_sentences"]:
             sentence["text"] = str(st.session_state[_draft_key(sentence["sentence_id"])])
         st.session_state.ledger = invalidate_edited_sentences(updated)
-        _bump_draft_nonce()
+        for sentence in st.session_state.ledger["draft_sentences"]:
+            sentence["audited_text"] = str(sentence["text"])
         st.rerun()
     st.caption("Edited sentences become blocked claims until they are re-audited.")
 

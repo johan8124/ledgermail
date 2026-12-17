@@ -6,7 +6,6 @@
 |---|---|---|---|---:|---:|
 | `openai/gpt-oss-120b` (configured by `GROQ_MODEL`) | Groq | Writer/draft+ledger via direct adapter by default; optional CrewAI Researcher/Scorer/Writer with `USE_CREWAI=1` | Free tier | 1 (direct) / 3 (CrewAI) | 1,085 / 1,267 / 1,091 MEASURED across 3 runs |
 | `openai/gpt-oss-20b` | Groq | Fallback on 404 / `model_not_found` from the configured model | Free tier | 1 (only on fallback) | provider-reported MEASURED when used |
-| `gemini-2.0-flash` | Google | Optional adapter when only `GEMINI_API_KEY` is set | Free tier | 3 (optional path) | ESTIMATED |
 | Local validation (`validate_live_ledger`, `entailment_checker`) | Local (no provider) | Checks sentence mapping, source-id existence and verbatim span presence (case/whitespace normalized); **not** full semantic entailment. Human is final arbiter. | Free / local | 0 (fixture) | 0 |
 | CrewAI | Library (not a model) | Optional orchestration of Researcher -> Scorer -> Writer; disabled unless `USE_CREWAI=1` | Open source | n/a | n/a |
 | Direct Groq chat-completions adapter | Groq | Default live transport; sends `User-Agent: LedgerMail/1.0` | Free tier | 1-2 | provider-reported usage MEASURED |
@@ -45,7 +44,8 @@ empty content triggers one retry with higher `max_tokens`. Every Groq request se
 The Writer may propose claim statuses, but the deterministic Python gate controls
 Send and requires human resolution of red claims. No model can dispatch email.
 Editing a sentence after generation invalidates its claim (`needs_reaudit`, red) and
-locks Send until a human re-audits it. Local validation verifies span existence and
-sentence mapping only; it does not prove semantic entailment, so the human remains
-the final arbiter. Manual baseline and review times remain **ESTIMATED** until a
-human supplies stopwatch measurements (`scripts/manual_baseline.md`).
+locks Send until a human re-audits it. Local validation verifies sentence mapping,
+source-span presence (case/whitespace normalized) and protected tokens (numbers,
+currencies, capitalized/acronym entities); it is **not** full semantic entailment.
+The human must review every claim before Send. Manual baseline and review times remain
+**ESTIMATED** until stopwatch measurements are supplied (`scripts/manual_baseline.md`).

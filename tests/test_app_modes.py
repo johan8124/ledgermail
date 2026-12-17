@@ -77,14 +77,22 @@ def test_edit_save_locks_then_mark_verified_unlocks():
     at.session_state[draft_key] = "A changed opening line that was never audited."
     at = at.run()
 
+    new_text = "A changed opening line that was never audited."
     save = next(button for button in at.button if button.label == "Save draft edits")
     at = save.click().run()
+    assert at.session_state[draft_key] == new_text
+    assert at.session_state["ledger"]["draft_sentences"][0]["text"] == new_text
+    assert at.session_state["ledger"]["claims"][0]["reason"] == "needs_reaudit"
+    assert not any("Unsaved draft edits" in item.value for item in at.error)
     send = next(button for button in at.button if button.key == "quick_send_disabled")
     assert send.disabled is True
 
-    ledger = apply_action(at.session_state["ledger"], "c1", "mark_verified", note="checked")
-    at.session_state["ledger"] = ledger
+    action = next(box for box in at.selectbox if box.key == "act_0")
+    action.set_value("Mark verified")
+    next(note for note in at.text_input if note.key == "note_0").set_value("checked")
     at = at.run()
+    apply = next(button for button in at.button if button.label == "Apply claim actions")
+    at = apply.click().run()
     quick = next(button for button in at.button if button.key == "quick_send")
     assert quick.disabled is False
 

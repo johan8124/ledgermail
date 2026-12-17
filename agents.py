@@ -11,19 +11,13 @@ from config import get_secret, groq_model
 
 
 def model_string() -> str:
-    """Free-tier model string used by CrewAI via LiteLLM."""
-    if get_secret("GROQ_API_KEY"):
-        return f"groq/{groq_model()}"
-    if get_secret("GEMINI_API_KEY"):
-        return "gemini/gemini-2.0-flash"
-    return f"groq/{groq_model()}"  # default; live mode still requires a key
+    """Free-tier Groq model string used by optional CrewAI via LiteLLM."""
+    return f"groq/{groq_model()}"
 
 
 def model_badge() -> str:
     if get_secret("GROQ_API_KEY"):
         return f"Live: groq/{groq_model()}"
-    if get_secret("GEMINI_API_KEY"):
-        return "Live: gemini/gemini-2.0-flash"
     return "Fixture replay (no key)"
 
 

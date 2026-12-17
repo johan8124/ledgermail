@@ -1,7 +1,7 @@
 """Resolve configuration from environment, .env, and Streamlit Cloud secrets.
 
-Fixture mode needs none of these. Live mode accepts a free Groq or Gemini key from
-any of the three sources, with environment variables taking precedence.
+Fixture mode needs none of these. Live mode accepts a free Groq key from any of
+the three sources, with environment variables taking precedence.
 """
 
 from __future__ import annotations
@@ -59,4 +59,4 @@ def groq_model() -> str:
 
 
 def has_live_key() -> bool:
-    return bool(get_secret("GROQ_API_KEY") or get_secret("GEMINI_API_KEY"))
+    return bool(get_secret("GROQ_API_KEY"))

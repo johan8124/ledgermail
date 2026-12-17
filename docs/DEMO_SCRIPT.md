@@ -18,9 +18,9 @@
 | 0:50-1:05 | Point at row `c4` (sentence 3): "I also noticed your team doubled — that is a lot of new people to onboard." | `linkedin_profile` careers page only says "We are hiring... Open roles: 14." — 🔴 inference |
 | 1:05-1:15 | Point at row `c5` (sentence 4): "Given SOC2 is a Q3 priority for you, I thought this would be timely." | `crm_notes` says "drowning in SOC2 evidence collection" and "Q3 board update" — 🟡 unsourced, non-blocking |
 | 1:15-1:30 | Set the "Series B milestone" row Action=`Delete sentence`, Note=`source says Series A`; click **Apply claim actions** | Sentence marked dropped, blocked count drops to 1, audit trail gains a record |
-| 1:30-1:42 | Set the "Team doubled" row Action=`Soften to question`; click **Apply claim actions** | Status becomes REVIEW, zero blocked claims |
+| 1:30-1:42 | Set the "Team doubled" row Action=`Soften to question`; click **Apply claim actions** | Sentence is rewritten to "Is your team growing right now?", status becomes REVIEW, zero blocked claims |
 | 1:42-1:52 | Open **Before / after claim states** | c2 red -> deleted, c4 red -> amber |
-| 1:52-2:00 | Show Dispatch area | Gate open, **Send** enabled |
+| 1:52-2:00 | Show the quick Send row under the ledger, then the full in-flow Dispatch card | Gate open; both **Send outreach** buttons enabled; Evidence is collapsed below Dispatch |
 | 2:00-2:15 | Click **Send** | Success message names `outbox.jsonl` and `evidence-pack.json` |
 | 2:15-2:25 | Show time-saved callout | MEASURED pipeline median + ESTIMATED-target label |
 | 2:25-2:42 | Show `docs/ARCHITECTURE.md` mermaid diagram | Lead -> sources -> agents -> ledger -> gate -> dispatch |

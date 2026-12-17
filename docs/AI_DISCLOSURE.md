@@ -4,13 +4,13 @@
 
 | Component / model | Provider | Role | Plan | Est. calls / run | Est. tokens / run |
 |---|---|---|---|---:|---:|
-| `openai/gpt-oss-120b` (configured by `GROQ_MODEL`) | Groq | Researcher, Scorer, Writer; may propose entailment (final check is local) | Free tier | 1 (direct adapter) / 3 (CrewAI) | 1,085 / 1,267 / 1,091 MEASURED across 3 runs |
+| `openai/gpt-oss-120b` (configured by `GROQ_MODEL`) | Groq | Writer/draft+ledger via direct adapter by default; optional CrewAI Researcher/Scorer/Writer with `USE_CREWAI=1` | Free tier | 1 (direct) / 3 (CrewAI) | 1,085 / 1,267 / 1,091 MEASURED across 3 runs |
 | `openai/gpt-oss-20b` | Groq | Fallback on 404 / `model_not_found` from the configured model | Free tier | 1 (only on fallback) | provider-reported MEASURED when used |
 | `gemini-2.0-flash` | Google | Optional adapter when only `GEMINI_API_KEY` is set | Free tier | 3 (optional path) | ESTIMATED |
-| Deterministic `claim_ledger.entailment_checker` | Local (no provider) | Entailment helper for fixture mode and human "attach source" | Free / local | 0 (fixture) | 0 |
-| CrewAI | Library (not a model) | Orchestration of Researcher -> Scorer -> Writer | Open source | n/a | n/a |
-| Direct Groq chat-completions adapter | Groq | Live transport when CrewAI is absent; sends `User-Agent: LedgerMail/1.0` | Free tier | 1-2 | provider-reported usage MEASURED |
-| Streamlit | Library (not a model) | UI and `st.data_editor` ledger | Open source | n/a | n/a |
+| Local validation (`validate_live_ledger`, `entailment_checker`) | Local (no provider) | Checks sentence mapping, source-id existence and verbatim span presence (case/whitespace normalized); **not** full semantic entailment. Human is final arbiter. | Free / local | 0 (fixture) | 0 |
+| CrewAI | Library (not a model) | Optional orchestration of Researcher -> Scorer -> Writer; disabled unless `USE_CREWAI=1` | Open source | n/a | n/a |
+| Direct Groq chat-completions adapter | Groq | Default live transport; sends `User-Agent: LedgerMail/1.0` | Free tier | 1-2 | provider-reported usage MEASURED |
+| Streamlit | Library (not a model) | UI with row cards for draft/claims and in-flow dispatch | Open source | n/a | n/a |
 | Fixture replay | Local | All roles when no key or on any error | Free / local | 0 | 0 |
 | OpenCode `opencode/hy4-flash-free` | AI coding assistant | Used during development to author source, tests and docs | Development tool, not runtime | n/a | n/a |
 
@@ -44,3 +44,8 @@ empty content triggers one retry with higher `max_tokens`. Every Groq request se
 
 The Writer may propose claim statuses, but the deterministic Python gate controls
 Send and requires human resolution of red claims. No model can dispatch email.
+Editing a sentence after generation invalidates its claim (`needs_reaudit`, red) and
+locks Send until a human re-audits it. Local validation verifies span existence and
+sentence mapping only; it does not prove semantic entailment, so the human remains
+the final arbiter. Manual baseline and review times remain **ESTIMATED** until a
+human supplies stopwatch measurements (`scripts/manual_baseline.md`).

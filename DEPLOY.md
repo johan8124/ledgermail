@@ -1,11 +1,12 @@
 # Deploy — Streamlit Community Cloud
 
-Status: **NOT VERIFIED** — no deployment URL or credentials are available in this
-environment. The steps below are prepared, not executed.
+Status: **VERIFIED** — live app at https://ledgermail.streamlit.app (Streamlit
+Community Cloud), sourced from https://github.com/johan8124/ledgermail. The steps
+below describe the configuration used; fresh-venv install remains NOT VERIFIED.
 
 ## Steps
 
-1. Push this folder to GitHub (`main` branch, `app.py` at the repository root). Local repo is initialized and committed; remote push is HUMAN REQUIRED (`gh` unavailable).
+1. Push this folder to GitHub (`main` branch, `app.py` at the repository root): https://github.com/johan8124/ledgermail.
 2. Sign in at <https://share.streamlit.io> with GitHub.
 3. **Create app** -> **Deploy a public app from GitHub**.
 4. Select repo `ledgermail`, branch `main`, main file `app.py`, Python 3.11+.

@@ -38,36 +38,43 @@
     {
       "sentence_id": 0,
       "text": "Hi Maya — your note about drowning in SOC2 evidence collection caught my eye.",
+      "audited_text": "Hi Maya — your note about drowning in SOC2 evidence collection caught my eye.",
       "deleted": false
     },
     {
       "sentence_id": 1,
       "text": "Congrats on the Series B — that is a big milestone for Northstar.",
+      "audited_text": "Congrats on the Series B — that is a big milestone for Northstar.",
       "deleted": false
     },
     {
       "sentence_id": 2,
       "text": "Automating evidence collection for fintech teams is exactly the problem we work on.",
+      "audited_text": "Automating evidence collection for fintech teams is exactly the problem we work on.",
       "deleted": false
     },
     {
       "sentence_id": 3,
       "text": "I also noticed your team doubled — that is a lot of new people to onboard.",
+      "audited_text": "I also noticed your team doubled — that is a lot of new people to onboard.",
       "deleted": false
     },
     {
       "sentence_id": 4,
       "text": "Given SOC2 is a Q3 priority for you, I thought this would be timely.",
+      "audited_text": "Given SOC2 is a Q3 priority for you, I thought this would be timely.",
       "deleted": false
     },
     {
       "sentence_id": 5,
       "text": "We process 12,000 evidence items a month for teams like yours.",
+      "audited_text": "We process 12,000 evidence items a month for teams like yours.",
       "deleted": false
     },
     {
       "sentence_id": 6,
       "text": "Open to a 15-minute call next week?",
+      "audited_text": "Open to a 15-minute call next week?",
       "deleted": false
     }
   ],
@@ -75,7 +82,9 @@
     {
       "claim_id": "c1",
       "sentence_id": 0,
+      "label": "SOC2 pain point",
       "claim_text": "Maya is drowning in SOC2 evidence collection",
+      "soften_text": null,
       "source_id": "crm_notes",
       "source_span": "We're drowning in SOC2 evidence collection.",
       "status": "green",
@@ -85,7 +94,9 @@
     {
       "claim_id": "c2",
       "sentence_id": 1,
+      "label": "Series B milestone",
       "claim_text": "Northstar raised a Series B",
+      "soften_text": "Can you confirm whether Northstar recently raised a Series B?",
       "source_id": "site_scrape",
       "source_span": "We raised a Series A led by Acme Ventures in 2024.",
       "status": "red",
@@ -95,7 +106,9 @@
     {
       "claim_id": "c3",
       "sentence_id": 2,
+      "label": "Fintech compliance focus",
       "claim_text": "Northstar automates compliance evidence for fintech teams",
+      "soften_text": null,
       "source_id": "site_scrape",
       "source_span": "Northstar Security helps fintech teams automate compliance evidence.",
       "status": "green",
@@ -105,7 +118,9 @@
     {
       "claim_id": "c4",
       "sentence_id": 3,
+      "label": "Team doubled",
       "claim_text": "Northstar's team doubled",
+      "soften_text": "Is your team growing right now?",
       "source_id": "linkedin_profile",
       "source_span": "We are hiring across engineering, product, and customer success. Open roles: 14.",
       "status": "red",
@@ -115,7 +130,9 @@
     {
       "claim_id": "c5",
       "sentence_id": 4,
+      "label": "Q3 SOC2 priority",
       "claim_text": "SOC2 is a Q3 priority for Maya",
+      "soften_text": null,
       "source_id": "crm_notes",
       "source_span": "I need a clean story before the Q3 board update.",
       "status": "amber",
@@ -125,7 +142,9 @@
     {
       "claim_id": "c6",
       "sentence_id": 5,
+      "label": "12k evidence items",
       "claim_text": "we process 12,000 evidence items per month",
+      "soften_text": null,
       "source_id": "site_scrape",
       "source_span": "Our platform processes 12,000 evidence items per month.",
       "status": "green",
@@ -135,7 +154,9 @@
     {
       "claim_id": "c7",
       "sentence_id": 6,
+      "label": "Intro call request",
       "claim_text": "meeting request for next week",
+      "soften_text": null,
       "source_id": null,
       "source_span": null,
       "status": "amber",

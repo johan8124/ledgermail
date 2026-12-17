@@ -2,20 +2,22 @@
 
 ## Blockers (resolve before submitting)
 
-- **Team eligibility:** Solo participation is accepted for this submission per user-confirmed Devpost rules. No teammates are claimed or invented.
-- **Live key tested:** NOT VERIFIED — no `GROQ_API_KEY` available. `/live-smoke` needs a free Groq key.
-- **Deployment tested:** NOT VERIFIED — no public Streamlit URL. See `DEPLOY.md`.
+- **Team eligibility:** Rules require 2–4 enrolled students; solo needs written organizer confirmation. No teammates are claimed or invented.
+- **Live key tested:** VERIFIED — free Groq key drove `openai/gpt-oss-120b` through the direct adapter; local validation enforced mapping and source spans.
+- **Deployment tested:** VERIFIED — https://ledgermail.streamlit.app (see `DEPLOY.md`).
 - **Demo video:** NOT VERIFIED — `docs/DEMO_SCRIPT.md` exists; <=3:00 recording not uploaded.
-- **Public repo pushed:** HUMAN REQUIRED — local repo initialized on `main` with a clean, secret-free commit; `gh` CLI unavailable, so remote creation/push needs user credentials.
-- **Credential exposure:** a real-looking key was found in `.env.example` and removed; history was rebuilt. Rotate that key if it was ever active.
-- **Devpost page:** NOT VERIFIED — paste content from `docs/DEVPOST.md` and fill the three link placeholders.
+- **Public repo pushed:** VERIFIED — https://github.com/johan8124/ledgermail on `main`.
+- **Credential exposure:** a real-looking key previously found in `.env.example` was removed and history rebuilt. Current key lives only in untracked `.env`; rotate the exposed key if it was ever active.
+- **Devpost page:** NOT VERIFIED — paste `docs/DEVPOST.md`; repo/app URLs are filled, video URL remains a placeholder.
 
 ## Artifact table
 
 | Artifact | Status | Evidence |
 |---|---|---|
 | English project page content | PASS | `docs/DEVPOST.md` |
-| Public repo | IN PROGRESS | local git repo + commit ready; remote/push blocked above |
+| Public repo | PASS | https://github.com/johan8124/ledgermail |
+| Live Groq path | PASS | direct Groq `openai/gpt-oss-120b`, 1 call, local validation passed |
+| Deployment | PASS | https://ledgermail.streamlit.app |
 | Free test path | PASS | `README.md`, `.env.example`, fixture mode default |
 | Architecture diagram | PASS | `docs/ARCHITECTURE.md` mermaid + text diagram |
 | AI disclosure | PASS | `docs/AI_DISCLOSURE.md` |

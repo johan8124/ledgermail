@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from models import AUDIT_FIELDS, RED, VALID_ACTIONS, VALID_STATUSES
+from models import AUDIT_FIELDS, RED, VALID_ACTIONS, VALID_STATUSES, audited_text
 
 _STOPWORDS = {
     "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "i", "in",
@@ -82,6 +82,8 @@ def validate_ledger(ledger: Any) -> str | None:
     for sentence in ledger["draft_sentences"]:
         if not isinstance(sentence, dict) or "sentence_id" not in sentence or "text" not in sentence:
             return "hard error: ledger parse failure (malformed sentence)"
+        if not isinstance(sentence["sentence_id"], int):
+            return "hard error: ledger parse failure (invalid sentence id)"
         sentence_ids.add(sentence["sentence_id"])
 
     for claim in ledger["claims"]:
@@ -89,6 +91,8 @@ def validate_ledger(ledger: Any) -> str | None:
             return "hard error: ledger parse failure (malformed claim)"
         if not all(key in claim for key in ("claim_id", "sentence_id", "claim_text", "status")):
             return "hard error: ledger parse failure (claim missing fields)"
+        if not isinstance(claim["sentence_id"], int):
+            return "hard error: ledger parse failure (invalid sentence id)"
         if claim["status"] not in VALID_STATUSES:
             return "hard error: ledger parse failure (invalid claim status)"
         if claim["sentence_id"] not in sentence_ids:
@@ -105,6 +109,73 @@ def all_sentences_mapped(ledger: dict[str, Any]) -> bool:
         if not c.get("deleted") and c["sentence_id"] in live
     }
     return live <= mapped
+
+
+def _normalize(value: str) -> str:
+    return " ".join(str(value).lower().split())
+
+
+def validate_live_ledger(
+    ledger: dict[str, Any],
+    sources: Mapping[str, Any] | Iterable[Mapping[str, Any]] | None,
+) -> str | None:
+    """Fail-closed validation of live model output.
+
+    Every live sentence must be mapped; every green claim must cite a known source
+    and a span that actually appears in that source (case/whitespace normalized).
+    Unsupported greens are downgraded to red instead of silently shipping.
+    """
+    error = validate_ledger(ledger)
+    if error:
+        return error
+    if not all_sentences_mapped(ledger):
+        return "hard error: live ledger missing sentence mapping"
+
+    source_texts = source_map(sources)
+    for claim in ledger["claims"]:
+        if claim.get("deleted") or claim.get("status") != "green":
+            continue
+        source_id = claim.get("source_id")
+        span = claim.get("source_span")
+        cited = source_texts.get(str(source_id), "") if source_id else ""
+        if not source_id or source_id not in source_texts or not span or not str(span).strip():
+            claim["status"] = RED
+            claim["reason"] = "unsupported_source_span"
+            continue
+        if _normalize(span) not in _normalize(cited):
+            claim["status"] = RED
+            claim["reason"] = "unsupported_source_span"
+    return None
+
+
+def invalidate_edited_sentences(ledger: dict[str, Any]) -> dict[str, Any]:
+    """Mark claims red when their audited sentence text has been edited."""
+    result = copy.deepcopy(ledger)
+    stamps = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    for sentence in result["draft_sentences"]:
+        if sentence.get("deleted"):
+            continue
+        if str(sentence["text"]) == audited_text(sentence):
+            continue
+        for claim in result["claims"]:
+            if claim.get("deleted") or claim["sentence_id"] != sentence["sentence_id"]:
+                continue
+            before = claim["status"]
+            claim["status"] = RED
+            claim["reason"] = "needs_reaudit"
+            claim["claim_text"] = str(sentence["text"])
+            result.setdefault("audit_trail", []).append(
+                make_audit_record(
+                    actor="founder",
+                    action="invalidate_edit",
+                    claim_id=str(claim["claim_id"]),
+                    before=before,
+                    after="red",
+                    note="Sentence edited; claim requires re-audit",
+                    ts=stamps,
+                )
+            )
+    return result
 
 
 def evaluate_send_gate(
@@ -180,6 +251,15 @@ def entailment_checker(claim_text: str, source_span: str, source_text: str) -> b
     return overlap >= 0.45
 
 
+def _softened_text(claim: dict[str, Any]) -> str:
+    """Rewrite an assertion into a genuinely non-assertive question."""
+    provided = claim.get("soften_text")
+    if isinstance(provided, str) and provided.strip():
+        return provided.strip()
+    topic = str(claim.get("claim_text", "this")).strip().rstrip(" .!?").lower()
+    return f"Can you tell me more about {topic}?"
+
+
 def apply_action(
     ledger: dict[str, Any],
     claim_id: str,
@@ -218,8 +298,11 @@ def apply_action(
         after = "deleted"
 
     elif action == "soften":
+        new_text = _softened_text(claim)
         if sentence is not None:
-            sentence["text"] = sentence["text"].rstrip(" .!?") + "?"
+            sentence["text"] = new_text
+            sentence["audited_text"] = new_text
+        claim["claim_text"] = new_text
         claim["status"] = "amber"
         claim["reason"] = "softened"
         after = "amber"
@@ -233,6 +316,8 @@ def apply_action(
         supported = entailment_checker(claim["claim_text"], source_span, source_text)
         claim["status"] = "green" if supported else "red"
         claim["reason"] = "source_attached"
+        if sentence is not None:
+            sentence["audited_text"] = str(sentence["text"])
         after = claim["status"]
 
     elif action == "mark_verified":
@@ -240,6 +325,8 @@ def apply_action(
             raise ValueError("mark_verified requires a non-empty note")
         claim["status"] = "green"
         claim["reason"] = "human_verified"
+        if sentence is not None:
+            sentence["audited_text"] = str(sentence["text"])
         after = "green"
 
     stamp = ts or datetime.now(timezone.utc).isoformat(timespec="seconds")

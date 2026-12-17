@@ -48,6 +48,53 @@ def test_live_option_is_still_selectable():
     assert _pipeline(at).value == live
 
 
+def test_unsaved_draft_edits_refuse_apply():
+    at = _run()
+    draft_key = next(key for key in at.session_state.keys() if key.startswith("draft_0_"))
+    at.session_state[draft_key] = "Edited but not saved."
+    at = at.run()
+    selectbox = next(box for box in at.selectbox if box.key == "act_1")
+    selectbox.set_value("Delete sentence")
+    at = at.run()
+    apply = next(button for button in at.button if button.label == "Apply claim actions")
+    at = apply.click().run()
+
+    assert any("Unsaved draft edits" in item.value for item in at.error)
+    assert at.session_state["ledger"]["claims"][1].get("deleted", False) is False
+
+
+def test_edit_save_locks_then_mark_verified_unlocks():
+    unlocked = apply_action(at_ledger(), "c2", "delete", note="source says Series A")
+    unlocked = apply_action(unlocked, "c4", "soften")
+    at = _run()
+    at.session_state["ledger"] = unlocked
+    for sentence in unlocked["draft_sentences"]:
+        prefix = f"draft_{sentence['sentence_id']}_"
+        key = next(key for key in at.session_state.keys() if key.startswith(prefix))
+        at.session_state[key] = sentence.get("audited_text", sentence["text"])
+    at = at.run()
+    draft_key = next(key for key in at.session_state.keys() if key.startswith("draft_0_"))
+    at.session_state[draft_key] = "A changed opening line that was never audited."
+    at = at.run()
+
+    save = next(button for button in at.button if button.label == "Save draft edits")
+    at = save.click().run()
+    send = next(button for button in at.button if button.key == "quick_send_disabled")
+    assert send.disabled is True
+
+    ledger = apply_action(at.session_state["ledger"], "c1", "mark_verified", note="checked")
+    at.session_state["ledger"] = ledger
+    at = at.run()
+    quick = next(button for button in at.button if button.key == "quick_send")
+    assert quick.disabled is False
+
+
+def at_ledger():
+    from run_agent import run_pipeline
+
+    return run_pipeline({}, "fixture")
+
+
 def test_send_blocked_then_unlocks_and_dispatches():
     outbox = APP.parent / "outbox.jsonl"
     evidence = APP.parent / "evidence-pack.json"

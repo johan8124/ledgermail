@@ -11,9 +11,9 @@ from typing import Any
 
 import streamlit as st
 
-from claim_ledger import apply_action, evaluate_send_gate
+from claim_ledger import apply_action, evaluate_send_gate, invalidate_edited_sentences
 from config import get_secret, groq_model
-from models import count_by_status, draft_text, word_count
+from models import audited_text, count_by_status, draft_text, label_for_claim, word_count
 from run_agent import load_fixture_payload, run_pipeline
 
 ROOT = Path(__file__).resolve().parent
@@ -22,15 +22,6 @@ EVIDENCE = ROOT / "evidence-pack.json"
 
 STATUS_TEXT = {"green": "VERIFIED", "amber": "REVIEW", "red": "BLOCKED"}
 PILL_CLASS = {"green": "verified", "amber": "review", "red": "blocked"}
-CLAIM_LABELS = {
-    "c1": "SOC2 pain point",
-    "c2": "Series B milestone",
-    "c3": "Fintech compliance focus",
-    "c4": "Team doubled",
-    "c5": "Q3 SOC2 priority",
-    "c6": "12k evidence items",
-    "c7": "Intro call request",
-}
 SOURCE_LABELS = {
     "site_scrape": "Website",
     "linkedin_profile": "Careers page",
@@ -204,11 +195,12 @@ def _new_run(mode: str) -> None:
     st.session_state.sent = False
     st.session_state["apply_toast"] = ""
     st.session_state["scroll_to_dispatch"] = False
+    st.session_state["draft_nonce"] = 0
     _clear_widget_state(("draft_", "drop_", "act_", "note_"))
 
 
 def claim_label(claim: dict[str, Any]) -> str:
-    return CLAIM_LABELS.get(claim.get("claim_id"), str(claim.get("claim_text", "Claim"))[:38])
+    return label_for_claim(claim)
 
 
 def source_label(claim: dict[str, Any]) -> str:
@@ -230,16 +222,18 @@ def blocker_line(ledger: dict[str, Any]) -> str:
         return "Send is ready."
     parts = []
     for claim in reds:
-        text = str(claim.get("claim_text", ""))
-        span = str(claim.get("source_span", ""))
-        if "Series B" in text and "Series A" in span:
-            parts.append("'Series B milestone' contradicts the website's Series A")
-        elif "doubled" in text.lower():
-            parts.append("'Team doubled' is inferred from a careers page")
-        elif span:
-            parts.append(f"'{claim_label(claim)}' lacks support in its cited source")
+        label = claim_label(claim)
+        reason = claim.get("reason")
+        if reason == "needs_reaudit":
+            parts.append(f"'{label}' was edited and needs re-audit")
+        elif reason == "contradicted":
+            parts.append(f"'{label}' contradicts its cited source")
+        elif reason in ("inferred", "unsupported_source_span"):
+            parts.append(f"'{label}' is not supported by its cited source")
+        elif claim.get("source_span"):
+            parts.append(f"'{label}' lacks support in its cited source")
         else:
-            parts.append(f"'{claim_label(claim)}' is unverified")
+            parts.append(f"'{label}' is unverified")
     return f"Blocked by {len(reds)} claims: " + "; ".join(parts) + "."
 
 
@@ -249,12 +243,12 @@ def html_table(headers: list[str], rows: list[list[str]]) -> str:
     return f'<table class="audit-table"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
 
 
-def _dispatch(ledger: dict[str, Any]) -> None:
+def _dispatch(ledger: dict[str, Any]) -> bool:
     # Defense in depth: re-check the gate at the dispatch boundary.
     send_enabled, reason = evaluate_send_gate(ledger, ledger.get("sources", []))
     if not send_enabled:
         st.error(f"Send blocked: {reason}")
-        return
+        return False
     ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
     record = {
         "ts": ts,
@@ -265,9 +259,6 @@ def _dispatch(ledger: dict[str, Any]) -> None:
         "model_badge": ledger["meta"].get("model_badge", "unknown"),
         "mode": ledger["meta"].get("mode", "fixture"),
     }
-    with OUTBOX.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-
     evidence = {
         "lead": ledger["lead"],
         "sources": ledger["sources"],
@@ -283,8 +274,51 @@ def _dispatch(ledger: dict[str, Any]) -> None:
         },
         "run_meta": ledger["meta"],
     }
-    EVIDENCE.write_text(json.dumps(evidence, indent=2, ensure_ascii=False), encoding="utf-8")
+    try:
+        EVIDENCE.write_text(
+            json.dumps(evidence, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        with OUTBOX.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError as exc:
+        st.error(f"Dispatch failed: could not write evidence artifacts ({type(exc).__name__})")
+        return False
     st.session_state.sent = True
+    return True
+
+
+def _render_send_button(key: str | None) -> bool:
+    current = st.session_state.ledger
+    enabled, _ = evaluate_send_gate(current, current.get("sources", []))
+    if enabled:
+        if st.button("Send outreach", type="primary", key=key):
+            if _dispatch(current):
+                st.success("Dispatched. Wrote outbox.jsonl and evidence-pack.json.")
+                return True
+    else:
+        st.button("Send outreach", disabled=True, type="primary", key=key)
+    return False
+
+
+def _draft_key(sentence_id: int) -> str:
+    return f"draft_{sentence_id}_{st.session_state.get('draft_nonce', 0)}"
+
+
+def _bump_draft_nonce() -> None:
+    _clear_widget_state(("draft_",))
+    st.session_state["draft_nonce"] = st.session_state.get("draft_nonce", 0) + 1
+
+
+def _has_unsaved_draft_edits(ledger: dict[str, Any]) -> bool:
+    for sentence in ledger["draft_sentences"]:
+        if sentence.get("deleted"):
+            continue
+        key = _draft_key(sentence["sentence_id"])
+        if key not in st.session_state:
+            continue
+        if str(st.session_state[key]).strip() != str(sentence["text"]).strip():
+            return True
+    return False
 
 
 # ------------------------------------------------------------------ state
@@ -369,8 +403,8 @@ with left:
             with col_text:
                 st.text_area(
                     f"Sentence {sid}",
-                    value=sentence["text"],
-                    key=f"draft_{sid}",
+                    value=audited_text(sentence),
+                    key=_draft_key(sid),
                     height=70,
                     label_visibility="collapsed",
                 )
@@ -384,10 +418,13 @@ with left:
                 )
 
     if st.button("Save draft edits"):
-        for sentence in st.session_state.ledger["draft_sentences"]:
-            sentence["text"] = str(st.session_state[f"draft_{sentence['sentence_id']}"])
+        updated = copy.deepcopy(st.session_state.ledger)
+        for sentence in updated["draft_sentences"]:
+            sentence["text"] = str(st.session_state[_draft_key(sentence["sentence_id"])])
+        st.session_state.ledger = invalidate_edited_sentences(updated)
+        _bump_draft_nonce()
         st.rerun()
-    st.caption("Editing text does not change claim verdicts; re-audit affected sentences.")
+    st.caption("Edited sentences become blocked claims until they are re-audited.")
 
 with right:
     st.subheader("Claim ledger")
@@ -431,53 +468,55 @@ with right:
                 )
 
     if st.button("Apply claim actions"):
-        applied = 0
-        for index, claim_id in enumerate(claim_order):
-            action = str(st.session_state[f"act_{index}"])
-            if action.startswith("—"):
-                continue
-            note = str(st.session_state[f"note_{index}"] or "").strip()
-            kwargs: dict[str, str] = {}
-            if action == "Mark verified" and not note:
-                st.error(f"{claim_label(ledger['claims'][index])}: a note is required to verify.")
-                continue
-            if action == "Attach source":
-                if "::" not in note:
-                    st.error("Attach source needs 'Source::verbatim span' in the note.")
+        if _has_unsaved_draft_edits(ledger):
+            st.error("Unsaved draft edits — click Save draft edits first")
+        else:
+            applied = 0
+            for index, claim_id in enumerate(claim_order):
+                action = str(st.session_state[f"act_{index}"])
+                if action.startswith("—"):
                     continue
-                source_name, span = note.split("::", 1)
-                source_id = SOURCE_LABEL_TO_ID.get(source_name.strip(), source_name.strip())
-                kwargs = {"source_id": source_id, "source_span": span.strip()}
-            try:
-                st.session_state.ledger = apply_action(
-                    st.session_state.ledger,
-                    claim_id,
-                    ACTION_TO_RESOLUTION[action],
-                    note=note,
-                    sources=st.session_state.ledger.get("sources", []),
-                    **kwargs,
+                note = str(st.session_state[f"note_{index}"] or "").strip()
+                kwargs: dict[str, str] = {}
+                if action == "Mark verified" and not note:
+                    st.error(f"{claim_label(ledger['claims'][index])}: a note is required to verify.")
+                    continue
+                if action == "Attach source":
+                    if "::" not in note:
+                        st.error("Attach source needs 'Source::verbatim span' in the note.")
+                        continue
+                    source_name, span = note.split("::", 1)
+                    source_id = SOURCE_LABEL_TO_ID.get(source_name.strip(), source_name.strip())
+                    kwargs = {"source_id": source_id, "source_span": span.strip()}
+                try:
+                    st.session_state.ledger = apply_action(
+                        st.session_state.ledger,
+                        claim_id,
+                        ACTION_TO_RESOLUTION[action],
+                        note=note,
+                        sources=st.session_state.ledger.get("sources", []),
+                        **kwargs,
+                    )
+                    applied += 1
+                except ValueError as exc:
+                    st.error(f"{claim_label(ledger['claims'][index])}: {exc}")
+            if applied:
+                _clear_widget_state(("act_", "note_"))
+                refreshed = st.session_state.ledger
+                unlocked, _ = evaluate_send_gate(refreshed, refreshed.get("sources", []))
+                remaining = count_by_status(refreshed)["red"]
+                st.session_state["apply_toast"] = (
+                    "Send unlocked — ready to dispatch."
+                    if unlocked
+                    else f"{remaining} red claim(s) remain — Send still locked."
                 )
-                applied += 1
-            except ValueError as exc:
-                st.error(f"{claim_label(ledger['claims'][index])}: {exc}")
-        if applied:
-            _clear_widget_state(("act_", "note_"))
-            refreshed = st.session_state.ledger
-            unlocked, _ = evaluate_send_gate(refreshed, refreshed.get("sources", []))
-            remaining = count_by_status(refreshed)["red"]
-            st.session_state["apply_toast"] = (
-                "Send unlocked — ready to dispatch."
-                if unlocked
-                else f"{remaining} red claim(s) remain — Send still locked."
-            )
-            st.session_state["scroll_to_dispatch"] = True
-            st.rerun()
+                st.session_state["scroll_to_dispatch"] = True
+                _bump_draft_nonce()
+                st.rerun()
 
     st.markdown("---")
     if send_enabled:
-        if st.button("Send outreach", type="primary", key="quick_send"):
-            _dispatch(ledger)
-            st.success("Dispatched. Wrote outbox.jsonl and evidence-pack.json.")
+        _render_send_button("quick_send")
     else:
         st.button("Send outreach", disabled=True, key="quick_send_disabled")
         st.caption("Resolve blocked claims above to unlock Send.")
@@ -511,12 +550,7 @@ with st.container(key="dispatch_bar"):
         if st.session_state.get("sent"):
             st.caption("Dispatched. Wrote outbox.jsonl and evidence-pack.json.")
     with action_col:
-        if send_enabled:
-            if st.button("Send outreach", type="primary"):
-                _dispatch(ledger)
-                st.success("Dispatched. Wrote outbox.jsonl and evidence-pack.json.")
-        else:
-            st.button("Send outreach", disabled=True, type="primary")
+        _render_send_button(None)
 
 if st.session_state.get("scroll_to_dispatch"):
     if hasattr(st, "toast") and st.session_state.get("apply_toast"):

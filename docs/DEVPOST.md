@@ -2,7 +2,7 @@
 
 **Tagline:** AI drafts the email. You audit the claims. Nothing unsourced leaves the building.
 
-**Links:** Repository: `[TODO: public GitHub URL]` · Deployed app: `[TODO: Streamlit URL]` · Demo video: `[TODO: YouTube/Vimeo URL]`
+**Links:** Repository: https://github.com/johan8124/ledgermail · Deployed app: https://ledgermail.streamlit.app · Demo video: `[TODO: YouTube/Vimeo URL]`
 
 ## Problem
 
@@ -133,7 +133,7 @@ to fixtures with a visible banner.
 Test path: pip install -r requirements.txt && streamlit run app.py (fixture mode, no key).
 DEMO_MODE=fixture forces replay.
 
-Repo: [TODO: public GitHub URL]
-Deployed app: [TODO: Streamlit URL]
+Repo: https://github.com/johan8124/ledgermail
+Deployed app: https://ledgermail.streamlit.app
 Video: [TODO: YouTube/Vimeo URL]
 ```

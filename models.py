@@ -21,6 +21,8 @@ VALID_REASONS = (
     "softened",
     "source_attached",
     "human_verified",
+    "needs_reaudit",
+    "unsupported_source_span",
 )
 
 AUDIT_FIELDS = ("ts", "actor", "action", "claim_id", "before", "after", "note")
@@ -30,12 +32,15 @@ class DraftSentence(TypedDict):
     sentence_id: int
     text: str
     deleted: bool
+    audited_text: str
 
 
 class Claim(TypedDict, total=False):
     claim_id: str
     sentence_id: int
     claim_text: str
+    label: str
+    soften_text: str | None
     source_id: str | None
     source_span: str | None
     status: str
@@ -53,7 +58,12 @@ class Ledger(TypedDict):
 
 
 def new_draft_sentence(sentence_id: int, text: str, deleted: bool = False) -> DraftSentence:
-    return {"sentence_id": sentence_id, "text": text, "deleted": deleted}
+    return {
+        "sentence_id": sentence_id,
+        "text": text,
+        "deleted": deleted,
+        "audited_text": text,
+    }
 
 
 def new_claim(
@@ -127,3 +137,19 @@ def draft_text(ledger: dict[str, Any]) -> str:
         )
         if not sentence.get("deleted")
     )
+
+
+def audited_text(sentence: dict[str, Any]) -> str:
+    """Return the last text a human or the agent actually audited."""
+    value = sentence.get("audited_text")
+    return str(sentence["text"] if value is None else value)
+
+
+def label_for_claim(claim: dict[str, Any]) -> str:
+    """Human-readable claim label; derives one for live/unknown claims."""
+    label = claim.get("label")
+    if isinstance(label, str) and label.strip():
+        return label.strip()
+    text = str(claim.get("claim_text", "")).strip().rstrip(" .!?")
+    words = text.split()[:6]
+    return " ".join(words) if words else "Claim"

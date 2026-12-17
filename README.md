@@ -25,6 +25,8 @@ Docs: [architecture](docs/ARCHITECTURE.md) · [Devpost copy](docs/DEVPOST.md) ·
 [demo script](docs/DEMO_SCRIPT.md) · [time saved](docs/TIME_SAVED.md) ·
 [AI disclosure](docs/AI_DISCLOSURE.md) · [submission checklist](docs/SUBMISSION_CHECKLIST.md)
 
+**Repo:** https://github.com/johan8124/ledgermail · **Live app:** https://ledgermail.streamlit.app
+
 ## Problem
 
 Generic AI outreach tools produce fluent first touches that quietly invent funding
@@ -64,7 +66,7 @@ Full diagram and failure behavior: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md
 
 | File | Purpose |
 |---|---|
-| `app.py` | Streamlit split view, `st.data_editor` ledger, locked Send, proof panels |
+| `app.py` | Streamlit split view with row cards for draft/claims, in-flow quick + full dispatch, proof panels |
 | `agents.py` | CrewAI `Researcher`, `Scorer`, `Writer` |
 | `tasks.py` | CrewAI tasks and Claim Ledger JSON normalization |
 | `run_agent.py` | `run_pipeline(lead, mode="auto")`; live-first, fixture-fallback |
@@ -90,14 +92,18 @@ No key is needed. Fixture replay is the default and is deterministic.
 | Mode | How | Behavior |
 |---|---|---|
 | `fixture` (default without keys) | no env vars, or `DEMO_MODE=fixture` | Opens the Demo workspace (Northstar) from `data/fixtures.json` |
-| `auto` | set `GROQ_API_KEY` or `GEMINI_API_KEY` | Runs the free-tier live path (CrewAI, or direct Groq adapter when absent); on any error falls back with a visible banner |
+| `auto` | set `GROQ_API_KEY` or `GEMINI_API_KEY` | Runs the free-tier direct Groq adapter by default; set `USE_CREWAI=1` only for the optional CrewAI path. Local validation downgrades unsupported green spans and enforces sentence mapping; any error falls back to fixtures with a visible banner |
 | `live` | UI selector "live (requires key)" | Forces live; still falls back safely on error |
 
 The first load always opens the **Demo workspace (Northstar)** with 2 blocked and 1 review
 claim, even when a key is configured; switch to `auto` or `live` explicitly and click
 **Run agent**. Those blocked claims live in the demo workspace only: a real Groq run on
 the test lead produced 0 blocked / 1 review. The fail-closed gate blocks claims in both modes.
-Copy `.env.example` to `.env` and fill a free key to try live mode. Never commit `.env`.
+Editing a draft sentence and clicking **Save draft edits** invalidates its claim (red,
+`needs_reaudit`) and locks Send until the claim is deleted, softened into a real question,
+given a re-checked source span, or verified with a note. **Apply claim actions** refuses
+unsaved draft edits. Copy `.env.example` to `.env` and fill a free key to try live mode.
+Never commit `.env`.
 
 ## 90-second demo script
 

@@ -13,7 +13,7 @@ flowchart LR
     C -->|no key or DEMO_MODE=fixture| F[Fixture replay<br/>pre-annotated ledger]
     E --> G[Claim Ledger<br/>green / amber / red]
     F --> G
-    G --> H[Streamlit split view<br/>Draft Composer | Claim Ledger<br/>st.data_editor]
+    G --> H[Streamlit split view<br/>Draft Composer | Claim Ledger<br/>row cards + in-flow dispatch]
     H --> I[Human gate<br/>delete / soften / attach / verify]
     I --> J{Fail-closed gate<br/>red == 0 AND all mapped}
     J -->|locked| H

@@ -24,6 +24,14 @@
 - Fixture mode is intentionally deterministic. It will replay the same seeded defects
   on every run, including after a human resolves them in a previous session; use
   "Run agent" to reset.
+- Live validation checks that every sentence is mapped and that each green claim cites
+  a known source with a present span (case/whitespace normalized). It does **not** prove
+  semantic entailment; invented or unknown spans are downgraded to red.
+- Editing a sentence after it was audited invalidates its claim (`needs_reaudit`, red).
+  Soften rewrites the assertion into a real question rather than merely appending a
+  question mark. Unsaved edits block applying claim actions.
+- Dispatch is an in-flow card plus a quick row under the ledger; no fixed overlay hides
+  the button, and both send paths re-check the gate before writing artifacts.
 
 ## Bias and failure cases
 

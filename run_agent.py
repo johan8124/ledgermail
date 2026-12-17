@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from agents import model_badge, model_string
-from claim_ledger import make_audit_record
+from claim_ledger import make_audit_record, validate_live_ledger
 from config import get_secret, groq_model
-from models import word_count
+from models import audited_text, label_for_claim, word_count
 
 ROOT = Path(__file__).resolve().parent
 FIXTURES = ROOT / "data" / "fixtures.json"
@@ -83,10 +83,15 @@ def _finalize_live_ledger(
         claim.setdefault("reason", "unsourced")
         claim.setdefault("resolution", None)
         claim.setdefault("deleted", False)
+        claim["label"] = label_for_claim(claim)
     for sentence in ledger["draft_sentences"]:
         sentence.setdefault("deleted", False)
+        sentence.setdefault("audited_text", sentence["text"])
     if word_count(ledger) > 140:
         raise ValueError("live draft exceeds 140 words")
+    error = validate_live_ledger(ledger, sources)
+    if error:
+        raise ValueError(error)
 
     ledger["meta"].update(
         {
@@ -217,6 +222,8 @@ def _direct_groq_ledger(
 def _live_ledger(
     lead: dict[str, Any], sources: list[dict[str, Any]]
 ) -> dict[str, Any]:
+    if str(get_secret("USE_CREWAI", "")).strip().lower() not in {"1", "true", "yes"}:
+        return _direct_groq_ledger(lead, sources)
     try:
         from crewai import Crew, Process
 

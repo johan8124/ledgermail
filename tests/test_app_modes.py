@@ -55,18 +55,30 @@ def test_send_blocked_then_unlocks_and_dispatches():
     evidence.unlink(missing_ok=True)
     try:
         at = _run()
-        send = next(button for button in at.button if button.label == "Send outreach")
-        assert send.disabled is True
+        sends = [button for button in at.button if button.label == "Send outreach"]
+        assert len(sends) == 2
+        assert all(button.disabled for button in sends)
 
         ledger = apply_action(at.session_state["ledger"], "c2", "delete", note="source says Series A")
         ledger = apply_action(ledger, "c4", "soften")
         at.session_state["ledger"] = ledger
         at = at.run()
 
-        send = next(button for button in at.button if button.label == "Send outreach")
-        assert send.disabled is False
-        at = send.click().run()
+        quick = next(button for button in at.button if button.key == "quick_send")
+        assert quick.disabled is False
+        at = quick.click().run()
         assert at.session_state["sent"] is True
+        assert outbox.exists()
+        assert evidence.exists()
+
+        outbox.unlink(missing_ok=True)
+        evidence.unlink(missing_ok=True)
+        full = next(
+            button
+            for button in at.button
+            if button.label == "Send outreach" and button.key is None
+        )
+        at = full.click().run()
         assert outbox.exists()
         assert evidence.exists()
     finally:

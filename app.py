@@ -68,23 +68,19 @@ html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   color: var(--ink);
   font-family: 'Inter', system-ui, sans-serif;
 }
-.block-container { max-width: 1280px; padding-top: 2rem; padding-bottom: 150px; overflow: visible; }
+.block-container { max-width: 1280px; padding-top: 2rem; padding-bottom: 2.4rem; overflow: visible; }
+#dispatch-section { height: 0; overflow: hidden; }
 .st-key-dispatch_bar {
-  position: fixed; bottom: 0; left: 21rem; right: 0; z-index: 9999;
-  background: #F7F5F0; border-top: 1px solid #E5E7EB;
-  padding: 10px 24px 14px 24px;
-  box-shadow: 0 -6px 18px rgba(0,0,0,0.06);
-}
-@media (max-width: 992px) { .st-key-dispatch_bar { left: 0; } }
-.main .block-container, [data-testid="stAppViewContainer"] .block-container {
-  padding-bottom: 180px !important;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: 14px 16px; margin-top: 16px;
+  box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 8px 24px rgba(17,24,39,.04);
 }
 .dispatch-note { color: var(--slate); font-size: 0.8rem; margin: 0.2rem 0 0.4rem; }
 @keyframes dispatchPulse {
-  0% { box-shadow: 0 -6px 18px rgba(0,0,0,0.06), 0 0 0 0 rgba(21,128,61,0.35); }
-  100% { box-shadow: 0 -6px 18px rgba(0,0,0,0.06), 0 0 0 16px rgba(21,128,61,0); }
+  0% { box-shadow: 0 0 0 0 rgba(21,128,61,0.35); }
+  100% { box-shadow: 0 0 0 12px rgba(21,128,61,0); }
 }
-.st-key-dispatch_bar.dispatch-pulse { animation: dispatchPulse 1.3s ease-out; }
+.dispatch-highlight { animation: dispatchPulse 1.2s ease-out; border-radius: 12px; }
 #MainMenu, footer, .stDeployButton { visibility: hidden; }
 h1, h2, h3, .wordmark {
   font-family: 'Fraunces', Georgia, serif;
@@ -477,6 +473,15 @@ with right:
             st.session_state["scroll_to_dispatch"] = True
             st.rerun()
 
+    st.markdown("---")
+    if send_enabled:
+        if st.button("Send outreach", type="primary", key="quick_send"):
+            _dispatch(ledger)
+            st.success("Dispatched. Wrote outbox.jsonl and evidence-pack.json.")
+    else:
+        st.button("Send outreach", disabled=True, key="quick_send_disabled")
+        st.caption("Resolve blocked claims above to unlock Send.")
+
 # ------------------------------------------------------------------ dispatch
 ledger = st.session_state.ledger
 send_enabled, gate_reason = evaluate_send_gate(ledger, ledger.get("sources", []))
@@ -520,22 +525,26 @@ if st.session_state.get("scroll_to_dispatch"):
         """
 <script>
 (function () {
+  function doc() {
+    try {
+      return (window.parent && window.parent.document) ? window.parent.document : document;
+    } catch (e) { return document; }
+  }
   function find() {
-    return document.querySelector('.st-key-dispatch_bar') ||
-           document.querySelector('#dispatch-section');
+    var d = doc();
+    return d.getElementById('dispatch-section') || d.querySelector('.st-key-dispatch_bar');
   }
-  function attempt(remaining) {
+  function fire() {
     var node = find();
-    if (node) {
-      var bar = node.closest('.st-key-dispatch_bar') || node;
-      if (node.scrollIntoView) node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      bar.classList.add('dispatch-pulse');
-      window.setTimeout(function () { bar.classList.remove('dispatch-pulse'); }, 1300);
-      return;
-    }
-    if (remaining > 0) requestAnimationFrame(function () { attempt(remaining - 1); });
+    if (!node) return;
+    var bar = node.closest ? (node.closest('.st-key-dispatch_bar') || node) : node;
+    if (node.scrollIntoView) node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (bar.classList) bar.classList.add('dispatch-highlight');
+    window.setTimeout(function () {
+      if (bar.classList) bar.classList.remove('dispatch-highlight');
+    }, 1200);
   }
-  requestAnimationFrame(function () { attempt(30); });
+  [100, 350, 700].forEach(function (ms) { window.setTimeout(fire, ms); });
 })();
 </script>
 """,
@@ -545,7 +554,7 @@ if st.session_state.get("scroll_to_dispatch"):
     st.session_state["scroll_to_dispatch"] = False
 
 # ------------------------------------------------------------------ evidence
-with st.expander("Evidence", expanded=True):
+with st.expander("Evidence & conflicts", expanded=False):
     for source in ledger.get("sources", []):
         st.markdown(
             '<div class="source-card">'

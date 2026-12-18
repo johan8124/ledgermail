@@ -20,7 +20,8 @@
 - Thin-data leads produce thin drafts. The protocol is designed to say "unknown"
   rather than fill gaps with plausible-sounding facts.
 - Live-model output can still be wrong. The Claim Ledger makes errors visible, but it
-  cannot guarantee truth; the human is the final arbiter and every action is audited.
+  cannot guarantee truth; the human resolves red claims and every action is audited.
+  Local checks do not detect negation or loose paraphrase.
 - Fixture mode is intentionally deterministic. It will replay the same seeded defects
   on every run, including after a human resolves them in a previous session; use
   "Run agent" to reset.
@@ -28,8 +29,10 @@
   checks, not a CrewAI crew (CrewAI is opt-in with `USE_CREWAI=1`). Local validation
   checks sentence mapping, source-span presence (case/whitespace normalized) and
   protected tokens (numbers, currencies, capitalized/acronym entities). It is **not**
-  full semantic entailment; invented or unknown spans are downgraded to red, and a
-  human must review every claim before Send.
+  full semantic entailment and misses negation or loose paraphrase. Invented/unknown
+  spans are downgraded to red. Send is fail-closed on red claims only; amber and green
+  do not hard-block, though the human is expected to review all claims. The curated
+  Demo workspace seeds 2 red + 1 amber defects; live output varies.
 - Editing a sentence after it was audited invalidates its claim (`needs_reaudit`, red).
   Soften rewrites the assertion into a real question rather than merely appending a
   question mark. Unsaved edits block applying claim actions.

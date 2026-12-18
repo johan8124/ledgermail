@@ -111,6 +111,26 @@ def test_live_real_span_stays_green():
     assert evaluate_send_gate(ledger, SOURCES)[0] is True
 
 
+def test_lead_name_and_greeting_are_exempt_from_protected_tokens():
+    website = [
+        {
+            "source_id": "site_scrape",
+            "source_type": "site_scrape",
+            "title": "Website",
+            "url": "https://northstar.example/about",
+            "text": "Our platform handles SOC2 evidence collection for fintech teams.",
+        }
+    ]
+    ledger = base_ledger()
+    ledger["claims"][0]["status"] = "green"
+    ledger["claims"][0]["claim_text"] = (
+        "Hi Maya — your note about drowning in SOC2 evidence collection caught my eye."
+    )
+    ledger["claims"][0]["source_span"] = "SOC2 evidence collection"
+    assert validate_live_ledger(ledger, website, {"name": "Maya Chen"}) is None
+    assert ledger["claims"][0]["status"] == "green"
+
+
 def test_live_series_z_citing_series_a_is_red():
     ledger = base_ledger()
     ledger["claims"][0]["status"] = "green"

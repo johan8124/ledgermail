@@ -46,16 +46,20 @@ and `tests/test_claim_ledger.py::test_soften_transition`.
 Each sentence records `audited_text`. Saving a changed sentence sets its claim to red
 with reason `needs_reaudit` and locks Send; applying actions while edits are unsaved is
 refused. **Soften to question** now rewrites the assertion into a genuinely non-assertive
-question (fixture `soften_text`, e.g. "Is your team growing right now?", or a generic
-"Can you tell me more about …?"), updates the claim text and `audited_text`, and persists
+question (fixture `soften_text`, e.g. "Is your team growing right now?", or the generic
+"Could you share more context on this point?"), updates the claim text and `audited_text`, and persists
 the rewrite. **Attach source** re-checks the span; **Mark verified** requires a note and
 records the current text as audited.
 
 ## Live output is locally validated
 
 Live claims must map to a sentence and every green claim must cite a known source with
-a verbatim span (case/whitespace normalized). Unsupported greens are downgraded to red
-with reason `unsupported_source_span`; missing mapping is a hard error that falls back
-to fixtures. Local checks verify span existence, not full semantics — the founder stays
-the final arbiter. Dispatch lives in an in-flow card plus a quick row under the ledger,
-so gating is visible after resolving a claim.
+a span of sufficient length containing the claim's protected tokens. Unsupported greens
+are downgraded to red with reason `unsupported_source_span`; missing mapping is a hard
+error that falls back to fixtures. Local checks verify mapping, span presence/length and
+tokens — they do not catch negation ("never raised a Series A") or loose paraphrase.
+The curated Demo workspace seeds 2 red + 1 amber claims; live output varies. Send is
+fail-closed on red claims only: every red claim must be deleted, softened, given a valid
+source, or verified with a note. Amber and green do not hard-block, though the human is
+expected to review all claims. Dispatch lives in an in-flow card plus a quick row under
+the ledger, so gating is visible after resolving a claim.

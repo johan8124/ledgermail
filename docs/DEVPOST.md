@@ -2,7 +2,7 @@
 
 **Tagline:** AI drafts the email. You audit the claims. Nothing unsourced leaves the building.
 
-**Links:** Repository: https://github.com/johan8124/ledgermail · Deployed app: https://ledgermail.streamlit.app · Demo video: `[TODO: record <=3:00 demo, upload to YouTube/Vimeo, paste URL here]`
+**Links:** Repository: https://github.com/johan8124/ledgermail · Deployed app: https://ledgermail.streamlit.app · Demo video: `VIDEO_TODO — record <=3:00 demo, upload to YouTube/Vimeo, paste URL here`
 
 ## Problem
 
@@ -52,9 +52,10 @@ opt-in via `USE_CREWAI=1`. Diagram: `docs/ARCHITECTURE.md`.
 
 Groq `openai/gpt-oss-120b` (free tier, configured by `GROQ_MODEL`) via a direct chat
 completion is the default live path. Deterministic local checks verify mapping, span
-presence and protected tokens; they are not full semantic entailment, and a human must
-review every claim before Send. CrewAI Researcher/Scorer/Writer definitions are opt-in
-with `USE_CREWAI=1`. Groq retired Llama 3.3 70B on 2026-08-16; gpt-oss-120b is its
+presence/length and protected tokens; they are not full semantic entailment and miss
+negation or loose paraphrase. Send is fail-closed on red (blocked) claims only; amber
+and green do not hard-block, though the human is expected to review all claims. CrewAI
+Researcher/Scorer/Writer definitions are opt-in with `USE_CREWAI=1`. Groq retired Llama 3.3 70B on 2026-08-16; gpt-oss-120b is its
 replacement. Streamlit is the UI. OpenCode `opencode/hy4-flash-free` was the AI coding
 assistant used during development. No paid plans are used at runtime. Verified
 calls/tokens are in `docs/AI_DISCLOSURE.md`.
@@ -115,13 +116,16 @@ Human checkpoint: The agent proposes; the founder disposes. A single approve but
 would let a contradiction ship, so each red claim needs a material decision and a
 recorded audit note.
 
-Architecture: lead fixture -> enrichment sources -> agents -> Claim Ledger -> human
-gate -> simulated dispatch -> outbox + evidence pack.
+Architecture: lead fixture -> enrichment sources -> direct Groq chat completion ->
+local mapping/span/token validation -> Claim Ledger -> human gate -> simulated dispatch
+-> outbox + evidence pack (CrewAI optional via USE_CREWAI=1).
 
 AI disclosure: Groq openai/gpt-oss-120b free tier, 1 direct call, 1,085/1,267/1,091
-MEASURED tokens across 3 runs. Local checks verify mapping, span presence and protected
-tokens; not full semantic entailment. A human reviews every claim before Send. CrewAI
-Researcher/Scorer/Writer is opt-in via USE_CREWAI=1. Streamlit = UI. OpenCode
+MEASURED tokens across 3 runs. Local checks verify mapping, span presence/length and
+protected tokens; not full semantic entailment (no negation/paraphrase detection).
+Send is fail-closed on red claims; amber/green do not hard-block, though the human is
+expected to review all claims. CrewAI Researcher/Scorer/Writer is opt-in via USE_CREWAI=1.
+Streamlit = UI. OpenCode
 (opencode/hy4-flash-free) was the AI coding assistant. No paid plans at runtime.
 
 Time saved: Fixture replay MEASURED median 0.000993 s; live Groq MEASURED median 2.30 s
@@ -137,5 +141,5 @@ DEMO_MODE=fixture forces replay.
 
 Repo: https://github.com/johan8124/ledgermail
 Deployed app: https://ledgermail.streamlit.app
-Video: [TODO: record <=3:00 demo, upload, paste URL here]
+Video: VIDEO_TODO — human must paste the recorded URL here
 ```

@@ -115,6 +115,9 @@ def _normalize(value: str) -> str:
     return " ".join(str(value).lower().split())
 
 
+_GREETING_TOKENS = {"hi", "hello", "hey", "dear", "good", "morning", "afternoon"}
+
+
 def _protected_tokens(claim_text: str) -> set[str]:
     """Numbers, currencies and capitalized/acronym entities that must be grounded."""
     text = str(claim_text)
@@ -125,9 +128,27 @@ def _protected_tokens(claim_text: str) -> set[str]:
     return {_normalize(token) for token in numbers + currencies + entities + acronyms if token}
 
 
+def _context_tokens(context: Any) -> set[str]:
+    """Lead/recipient name tokens and greetings are context, not factual claims."""
+    tokens = set(_GREETING_TOKENS)
+    names: list[Any] = []
+    if isinstance(context, Mapping):
+        names.append(context.get("name"))
+        lead = context.get("lead")
+        if isinstance(lead, Mapping):
+            names.append(lead.get("name"))
+    elif isinstance(context, str):
+        names.append(context)
+    for name in names:
+        if isinstance(name, str):
+            tokens.update(token.lower() for token in re.findall(r"[A-Za-z][A-Za-z'-]*", name))
+    return tokens
+
+
 def validate_live_ledger(
     ledger: dict[str, Any],
     sources: Mapping[str, Any] | Iterable[Mapping[str, Any]] | None,
+    context: Any = None,
 ) -> str | None:
     """Fail-closed validation of live model output.
 
@@ -167,7 +188,9 @@ def validate_live_ledger(
             claim["reason"] = "unsupported_source_span"
             continue
         normalized_source = _normalize(cited)
-        if any(token not in normalized_source for token in _protected_tokens(claim["claim_text"])):
+        allowed = _context_tokens(context)
+        required = _protected_tokens(claim["claim_text"]) - allowed
+        if any(token not in normalized_source for token in required):
             claim["status"] = RED
             claim["reason"] = "unsupported_source_span"
     return None

@@ -53,6 +53,9 @@ sentence-index mismatch) is caught, shown as a banner with the error class, appe
 never crashes on a missing key. No PNG renderer was assumed; the mermaid and text
 diagram above are the architecture artifact.
 
-Local validation verifies sentence mapping, source span presence and protected tokens;
-it is **not** full semantic entailment. Every claim must be reviewed by a human before
-Send can open.
+Local validation verifies sentence mapping, source span presence/length and protected
+tokens; it is **not** full semantic entailment and does not catch negation or loose
+paraphrase. Send is fail-closed: every red (blocked) claim must be resolved (delete,
+soften, attach a valid source, or mark verified with note). Amber and green claims do
+not hard-block Send. The human is still expected to review all claims, and the UI says
+so, but only red claims enforce the lock.

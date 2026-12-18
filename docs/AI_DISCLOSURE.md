@@ -6,7 +6,7 @@
 |---|---|---|---|---:|---:|
 | `openai/gpt-oss-120b` (configured by `GROQ_MODEL`) | Groq | Writer/draft+ledger via direct adapter by default; optional CrewAI Researcher/Scorer/Writer with `USE_CREWAI=1` | Free tier | 1 (direct) / 3 (CrewAI) | 1,085 / 1,267 / 1,091 MEASURED across 3 runs |
 | `openai/gpt-oss-20b` | Groq | Fallback on 404 / `model_not_found` from the configured model | Free tier | 1 (only on fallback) | provider-reported MEASURED when used |
-| Local validation (`validate_live_ledger`, `entailment_checker`) | Local (no provider) | Checks sentence mapping, source-id existence and verbatim span presence (case/whitespace normalized); **not** full semantic entailment. Human is final arbiter. | Free / local | 0 (fixture) | 0 |
+| Local validation (`validate_live_ledger`, `entailment_checker`) | Local (no provider) | Checks sentence mapping, source-id existence, span presence/length and protected tokens; **not** full semantic entailment. Human resolves red claims and reviews the rest. | Free / local | 0 (fixture) | 0 |
 | CrewAI | Library (not a model) | Optional orchestration of Researcher -> Scorer -> Writer; disabled unless `USE_CREWAI=1` | Open source | n/a | n/a |
 | Direct Groq chat-completions adapter | Groq | Default live transport; sends `User-Agent: LedgerMail/1.0` | Free tier | 1-2 | provider-reported usage MEASURED |
 | Streamlit | Library (not a model) | UI with row cards for draft/claims and in-flow dispatch | Open source | n/a | n/a |
@@ -44,8 +44,11 @@ empty content triggers one retry with higher `max_tokens`. Every Groq request se
 The Writer may propose claim statuses, but the deterministic Python gate controls
 Send and requires human resolution of red claims. No model can dispatch email.
 Editing a sentence after generation invalidates its claim (`needs_reaudit`, red) and
-locks Send until a human re-audits it. Local validation verifies sentence mapping,
-source-span presence (case/whitespace normalized) and protected tokens (numbers,
-currencies, capitalized/acronym entities); it is **not** full semantic entailment.
-The human must review every claim before Send. Manual baseline and review times remain
+locks Send until a human re-audits it. Local validation verifies sentence mapping, source-span presence/length and
+protected tokens (numbers, currencies, capitalized/acronym entities); it is **not**
+full semantic entailment and does not catch negation or loose paraphrase. Send is
+fail-closed: every red (blocked) claim must be resolved (delete, soften, attach valid
+source, or mark verified with note). Amber and green claims do not hard-block Send;
+the human is still expected to review all claims, and the UI instructs this, but only
+red claims enforce the lock. Manual baseline and review times remain
 **ESTIMATED** until stopwatch measurements are supplied (`scripts/manual_baseline.md`).

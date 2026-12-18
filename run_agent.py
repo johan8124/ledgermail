@@ -89,7 +89,7 @@ def _finalize_live_ledger(
         sentence.setdefault("audited_text", sentence["text"])
     if word_count(ledger) > 140:
         raise ValueError("live draft exceeds 140 words")
-    error = validate_live_ledger(ledger, sources)
+    error = validate_live_ledger(ledger, sources, lead)
     if error:
         raise ValueError(error)
 
